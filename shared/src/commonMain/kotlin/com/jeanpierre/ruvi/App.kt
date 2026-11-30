@@ -16,7 +16,7 @@ import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.PuntoGps
 
 @Composable
-fun App(grabador: Grabador, onIniciar: () -> Unit) {
+fun App(grabador: Grabador, onIniciar: () -> Unit, onDetener: () -> Unit) {
     MaterialTheme {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -27,7 +27,7 @@ fun App(grabador: Grabador, onIniciar: () -> Unit) {
             Text("Distancia: ${grabador.distanciaM().toInt()} m")
 
             Button(onClick = {
-                if (grabador.grabando) grabador.detener() else onIniciar()
+                if (grabador.grabando) onDetener() else onIniciar()
             }) {
                 Text(if (grabador.grabando) "Detener" else "Iniciar grabación")
             }
