@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
             App(
                 grabador = grabador,
+                repositorio = (application as RuviApp).repositorio,
                 onIniciar = { launcher.launch(permisosNecesarios()) },
                 onDetener = { detenerServicio() }
             )

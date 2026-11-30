@@ -1,0 +1,36 @@
+CREATE TABLE RutaGuardada (
+    id TEXT NOT NULL PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    distancia_m REAL NOT NULL,
+    duracion_s INTEGER NOT NULL,
+    grabada_en INTEGER NOT NULL,
+    estado_sync TEXT NOT NULL DEFAULT 'pendiente'
+);
+
+CREATE TABLE PuntoGuardado (
+    ruta_id TEXT NOT NULL REFERENCES RutaGuardada(id) ON DELETE CASCADE,
+    orden INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    tiempo_ms INTEGER NOT NULL,
+    precision_m REAL,
+    PRIMARY KEY (ruta_id, orden)
+);
+
+insertarRuta:
+INSERT INTO RutaGuardada(id, nombre, tipo, distancia_m, duracion_s, grabada_en)
+VALUES (?, ?, ?, ?, ?, ?);
+
+insertarPunto:
+INSERT INTO PuntoGuardado(ruta_id, orden, lat, lon, tiempo_ms, precision_m)
+VALUES (?, ?, ?, ?, ?, ?);
+
+listarRutas:
+SELECT * FROM RutaGuardada ORDER BY grabada_en DESC;
+
+puntosDeRuta:
+SELECT * FROM PuntoGuardado WHERE ruta_id = ? ORDER BY orden;
+
+eliminarRuta:
+DELETE FROM RutaGuardada WHERE id = ?;

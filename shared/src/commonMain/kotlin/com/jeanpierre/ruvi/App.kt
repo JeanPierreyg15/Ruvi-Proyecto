@@ -14,10 +14,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.PuntoGps
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import com.jeanpierre.ruvi.data.RutaRepository
 
 @Composable
-fun App(grabador: Grabador, onIniciar: () -> Unit, onDetener: () -> Unit) {
+fun App(grabador: Grabador,
+        repositorio: RutaRepository,
+        onIniciar: () -> Unit,
+        onDetener: () -> Unit) {
     MaterialTheme {
+        var rutas by remember { mutableStateOf(repositorio.listar()) }
+        LaunchedEffect(grabador.grabando) { rutas = repositorio.listar() }
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -60,6 +69,12 @@ fun App(grabador: Grabador, onIniciar: () -> Unit, onDetener: () -> Unit) {
                 }
                 drawPath(path, Color(0xFF6650A4), style = Stroke(width = 8f))
                 pts.forEach { drawCircle(Color(0xFFD0BCFF), 10f, punto(it)) }
+            }
+            Text("Mis aportes (${rutas.size})", style = MaterialTheme.typography.titleMedium)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(rutas) { r ->
+                    Text("${r.nombre} · ${r.distanciaM.toInt()} m · ${r.duracionS}s · ${r.estadoSync}")
+                }
             }
         }
     }
