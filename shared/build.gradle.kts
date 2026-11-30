@@ -40,6 +40,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            implementation("com.google.android.gms:play-services-location:21.3.0")
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
