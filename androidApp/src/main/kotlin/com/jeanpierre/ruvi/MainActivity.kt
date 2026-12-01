@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 grabador = app.grabador,
                 repositorio = app.repositorio,
                 ajustes = app.ajustes,
+                auth = app.authRepository,
                 navegador = app.navegador,
                 onIniciar = { launcher.launch(permisosNecesarios()) },
                 onDetener = { detenerServicio() },

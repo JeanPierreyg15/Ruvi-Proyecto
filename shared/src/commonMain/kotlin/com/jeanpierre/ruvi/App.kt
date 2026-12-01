@@ -1,15 +1,24 @@
 package com.jeanpierre.ruvi
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.AjustesRepository
 import com.jeanpierre.ruvi.data.RutaRepository
+import com.jeanpierre.ruvi.domain.AuthRepository
+import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.AjustarContrasteBarras
@@ -17,12 +26,15 @@ import com.jeanpierre.ruvi.ui.BienvenidaGrabacion
 import com.jeanpierre.ruvi.ui.DetalleRuta
 import com.jeanpierre.ruvi.ui.FormularioRuta
 import com.jeanpierre.ruvi.ui.MarcoNavegacion
+import com.jeanpierre.ruvi.ui.MotivoAcceso
 import com.jeanpierre.ruvi.ui.Navegador
 import com.jeanpierre.ruvi.ui.Pantalla
+import com.jeanpierre.ruvi.ui.PantallaAcceso
 import com.jeanpierre.ruvi.ui.PantallaAjustes
 import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
+import com.jeanpierre.ruvi.ui.descripcionAccion
 import com.jeanpierre.ruvi.ui.requiereAvisoDePermisos
 import com.jeanpierre.ruvi.ui.sinConexion
 import com.jeanpierre.ruvi.ui.tema.TemaRuvi
@@ -34,6 +46,7 @@ fun App(
     grabador: Grabador,
     repositorio: RutaRepository,
     ajustes: AjustesRepository,
+    auth: AuthRepository,
     navegador: Navegador,
     onIniciar: () -> Unit,
     onDetener: () -> Unit,
@@ -65,6 +78,18 @@ fun App(
         val desconectado = sinConexion()
         var mostrarBienvenida by rememberSaveable { mutableStateOf(false) }
         var bienvenidaLeida by rememberSaveable { mutableStateOf(false) }
+        val sesion by auth.sesion.collectAsState(initial = EstadoSesion.Cargando)
+        var avisoCuenta by rememberSaveable { mutableStateOf<String?>(null) }
+
+        fun solicitarAccion(motivo: MotivoAcceso) {
+            when (sesion) {
+                EstadoSesion.Invitado -> navegador.ir(Pantalla.Acceso(motivo))
+                EstadoSesion.Cargando -> avisoCuenta = "Estamos comprobando tu sesión. Intenta de nuevo en unos segundos."
+                EstadoSesion.NoConfigurada -> avisoCuenta = "El acceso a la cuenta no está configurado en esta instalación."
+                EstadoSesion.NoVerificada -> avisoCuenta = "No se pudo verificar la sesión. Revisa tu conexión."
+                is EstadoSesion.Autenticada -> avisoCuenta = motivo.aviso
+            }
+        }
 
         val pendiente = grabador.pendiente
         if (pendiente != null) {
@@ -147,6 +172,7 @@ fun App(
                             ruta = resumen,
                             puntos = puntos,
                             oscuro = oscuro,
+                            onSolicitarAccion = ::solicitarAccion,
                             onVolver = { navegador.atras() },
                             onEliminar = {
                                 repositorio.eliminar(resumen.traza.id)
@@ -158,13 +184,39 @@ fun App(
                 }
                 Pantalla.Ajustes -> PantallaAjustes(
                     tema = tema,
+                    sesion = sesion,
+                    onCerrarSesion = auth::cerrarSesion,
                     onCambiarTema = { nuevo ->
                         tema = nuevo
                         ajustes.guardarTema(nuevo)
                     },
                     onAbrirAjustesBateria = onAbrirAjustesBateria
                 )
+                is Pantalla.Acceso -> PantallaAcceso(
+                    auth = auth,
+                    motivo = pantalla.motivo.solicitud,
+                    onAcceso = {
+                        if (navegador.actual == pantalla) {
+                            navegador.atras()
+                            avisoCuenta = pantalla.motivo.aviso
+                        }
+                    },
+                    onVolver = { navegador.atras() }
+                )
             }
+        }
+        avisoCuenta?.let { aviso ->
+            AlertDialog(
+                onDismissRequest = { avisoCuenta = null },
+                title = { Text("Cuenta") },
+                text = { Text(aviso) },
+                confirmButton = {
+                    TextButton(
+                        onClick = { avisoCuenta = null },
+                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Cerrar aviso de cuenta")
+                    ) { Text("Entendido") }
+                }
+            )
         }
     }
 }

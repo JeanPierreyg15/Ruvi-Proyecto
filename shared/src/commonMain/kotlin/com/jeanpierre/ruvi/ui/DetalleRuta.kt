@@ -47,6 +47,7 @@ fun DetalleRuta(
     ruta: RutaResumen,
     puntos: List<PuntoGps>,
     oscuro: Boolean,
+    onSolicitarAccion: (MotivoAcceso) -> Unit,
     onVolver: () -> Unit,
     onEliminar: () -> Unit
 ) {
@@ -93,6 +94,16 @@ fun DetalleRuta(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
                 Text(fechaRuta(traza.grabadaEn), color = colores.onSurfaceVariant)
                 Text(estadoVisible(traza.estadoSync), color = colores.onSurfaceVariant)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                Button(
+                    onClick = { onSolicitarAccion(MotivoAcceso.SUBIR) },
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Subir ruta")
+                ) { Text("Subir ruta") }
+                OutlinedButton(
+                    onClick = { onSolicitarAccion(MotivoAcceso.VOTAR) },
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Votar vigencia")
+                ) { Text("Votar vigencia") }
             }
             OutlinedButton(
                 onClick = { confirmaEliminar = true },

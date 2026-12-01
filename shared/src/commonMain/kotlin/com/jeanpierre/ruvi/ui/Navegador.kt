@@ -11,6 +11,18 @@ sealed interface Pantalla {
     data object MisAportes : Pestana
     data object Ajustes : Pestana
     data class Detalle(val id: String) : Pantalla
+    data class Acceso(val motivo: MotivoAcceso) : Pantalla
+}
+
+enum class MotivoAcceso(val solicitud: String, val aviso: String) {
+    SUBIR(
+        "Para subir tu ruta y que otros la vean, inicia sesión",
+        "La subida todavía no está disponible. Tu ruta sigue guardada en este teléfono."
+    ),
+    VOTAR(
+        "Para votar si esta línea sigue vigente, inicia sesión",
+        "Los votos de vigencia todavía no están disponibles."
+    )
 }
 
 /**

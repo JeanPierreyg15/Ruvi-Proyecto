@@ -21,18 +21,30 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.jeanpierre.ruvi.domain.EstadoSesion
+import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import kotlinx.coroutines.launch
 
 @Composable
 fun PantallaAjustes(
     tema: Tema,
+    sesion: EstadoSesion,
+    onCerrarSesion: suspend () -> ResultadoAuth,
     onCambiarTema: (Tema) -> Unit,
     onAbrirAjustesBateria: () -> Unit
 ) {
@@ -43,6 +55,7 @@ fun PantallaAjustes(
                 .padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
+            SeccionCuenta(sesion, onCerrarSesion)
             SeccionAjustes("Apariencia") {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {
@@ -74,6 +87,49 @@ fun PantallaAjustes(
                         .descripcionAccion("Abrir ajustes de batería del teléfono")
                 ) { Text("Abrir ajustes de batería") }
             }
+        }
+    }
+}
+
+@Composable
+private fun SeccionCuenta(sesion: EstadoSesion, onCerrarSesion: suspend () -> ResultadoAuth) {
+    val alcance = rememberCoroutineScope()
+    var cerrando by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    SeccionAjustes("Cuenta") {
+        when (sesion) {
+            EstadoSesion.Cargando -> Text("Comprobando la sesión…")
+            EstadoSesion.Invitado -> Text("Usas Ruvi sin cuenta. Tus rutas se guardan en este teléfono.")
+            EstadoSesion.NoConfigurada -> Text("El acceso a la cuenta no está configurado en esta instalación.")
+            EstadoSesion.NoVerificada -> Text("No se pudo verificar la sesión. Revisa tu conexión.")
+            is EstadoSesion.Autenticada -> Text(sesion.correo ?: "Sesión iniciada")
+        }
+        if (sesion is EstadoSesion.Autenticada || sesion == EstadoSesion.NoVerificada) {
+            val etiqueta = if (cerrando) "Cerrando sesión…" else "Cerrar sesión"
+            Button(
+                onClick = {
+                    if (!cerrando) {
+                        cerrando = true
+                        error = null
+                        alcance.launch {
+                            try {
+                                val resultado = onCerrarSesion()
+                                error = (resultado as? ResultadoAuth.Error)?.mensaje
+                            } finally {
+                                cerrando = false
+                            }
+                        }
+                    }
+                },
+                enabled = !cerrando,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(etiqueta)
+            ) { Text(etiqueta) }
+        }
+        error?.let {
+            Text(
+                it, color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
     }
 }
