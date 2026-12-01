@@ -6,10 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.RecuadroMapa
+import com.jeanpierre.ruvi.domain.ZonaMapa
+import com.jeanpierre.ruvi.domain.zonasVisibles
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expressions.dsl.const
@@ -41,6 +46,7 @@ fun MapaRutas(
     oscuro: Boolean,
     modifier: Modifier = Modifier,
     insets: PaddingValues = PaddingValues(0.dp),
+    onZonasVisibles: (List<ZonaMapa>) -> Unit,
     onRutaClick: (String) -> Unit
 ) {
     val conLinea = rutas.filter { it.puntos.size >= 2 }
@@ -104,6 +110,17 @@ fun MapaRutas(
                 )
             }
         }
+    }
+
+    val publicarZonas = rememberUpdatedState(onZonasVisibles)
+    LaunchedEffect(estado) {
+        snapshotFlow {
+            val viewport = estado.viewport
+            if (viewport == null || estado.isCameraMoving) emptyList() else {
+                val caja = viewport.visibleBounds
+                zonasVisibles(RecuadroMapa(caja.west, caja.south, caja.east, caja.north), viewport.cameraPosition.zoom)
+            }
+        }.collect { publicarZonas.value(it) }
     }
 
     LaunchedEffect(todosLosPuntos, insets) {

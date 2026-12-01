@@ -142,6 +142,9 @@ fun App(
                     rutas = rutas.filterNot { it.borradoPendiente },
                     oscuro = oscuro,
                     desconectado = desconectado,
+                    sincronizacion = sincronizacion,
+                    cuenta = (sesion as? EstadoSesion.Autenticada)?.usuarioId,
+                    sesionCargando = sesion == EstadoSesion.Cargando,
                     cargarPuntos = { id -> repositorio.puntos(id) },
                     onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
                     onGrabar = { navegador.ir(Pantalla.Grabar) }

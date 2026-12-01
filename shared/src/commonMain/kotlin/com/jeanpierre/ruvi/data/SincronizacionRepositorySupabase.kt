@@ -4,6 +4,7 @@ import com.jeanpierre.ruvi.db.ColaTrazas
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.TrabajoSincronizacion
+import com.jeanpierre.ruvi.domain.ZonaMapa
 import com.jeanpierre.ruvi.domain.demoraReintentoMs
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlinx.coroutines.CancellationException
@@ -17,10 +18,15 @@ import kotlin.time.Clock
 internal class SincronizacionRepositorySupabase(
     private val db: RuviDatabase,
     private val reloj: Clock = Clock.System,
+    fuenteMapa: FuenteDescargaMapa? = null,
     private val rpc: suspend (String, JsonObject) -> Unit
 ) : SincronizacionRepository {
     private val q = db.ruviQueries
     private val rutas = RutaRepository(db)
+    private val descarga = DescargaMapa(db, fuenteMapa)
+
+    override suspend fun descargarMapa(zonas: List<ZonaMapa>, cuenta: String?) =
+        descarga.descargar(zonas, cuenta)
 
     override fun recuperarInterrumpidos() {
         q.recuperarSincronizacion()

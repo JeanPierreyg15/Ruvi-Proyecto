@@ -19,7 +19,10 @@ internal fun geometriaParaSubir(puntos: List<PuntoGps>): JsonArray {
             simplificados[posicion.toInt()]
         }
     }
-    return JsonArray(limitados.map { punto ->
+    return codificarCoordenadas(limitados)
+}
+
+internal fun codificarCoordenadas(puntos: List<PuntoGps>): JsonArray =
+    JsonArray(puntos.map { punto ->
         JsonArray(listOf(JsonPrimitive(punto.lon), JsonPrimitive(punto.lat)))
     })
-}

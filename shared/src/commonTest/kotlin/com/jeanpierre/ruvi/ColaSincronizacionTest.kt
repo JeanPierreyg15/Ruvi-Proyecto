@@ -41,7 +41,7 @@ abstract class ColaSincronizacionTest {
         driver.execute(null, "DROP TABLE SincronizacionTraza", 0)
         val rutas = RutaRepository(db)
         val id = guardarRuta(rutas)
-        RuviDatabase.Schema.migrate(driver, 1, RuviDatabase.Schema.version)
+        RuviDatabase.Schema.migrate(driver, 1, 2)
         val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
 
         assertEquals(id, repo.pendientes("primera-cuenta").single().id)

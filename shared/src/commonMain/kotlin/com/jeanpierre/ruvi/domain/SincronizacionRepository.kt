@@ -13,4 +13,5 @@ interface SincronizacionRepository {
     suspend fun procesar(trabajo: TrabajoSincronizacion, usuario: String)
     fun reintentar(id: String, usuario: String)
     fun solicitarBorrado(id: String, usuario: String?): Boolean
+    suspend fun descargarMapa(zonas: List<ZonaMapa>, cuenta: String?): ResultadoDescargaMapa
 }

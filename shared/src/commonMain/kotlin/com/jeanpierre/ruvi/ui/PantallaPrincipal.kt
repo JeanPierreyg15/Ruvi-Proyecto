@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,16 +45,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.SincronizacionRepository
+import com.jeanpierre.ruvi.domain.ZonaMapa
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.IconoTransporte
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun PantallaPrincipal(
     rutas: List<RutaResumen>,
     oscuro: Boolean,
     desconectado: Boolean,
+    sincronizacion: SincronizacionRepository,
+    cuenta: String?,
+    sesionCargando: Boolean,
     cargarPuntos: (String) -> List<PuntoGps>,
     onRutaClick: (String) -> Unit,
     onGrabar: () -> Unit
@@ -64,6 +73,13 @@ fun PantallaPrincipal(
     var altoAcciones by remember { mutableIntStateOf(0) }
     val densidad = LocalDensity.current
     val mapaDisponible = motorMapaDisponible()
+    var zonas by remember { mutableStateOf(emptyList<ZonaMapa>()) }
+    LaunchedEffect(zonas, desconectado, cuenta, sesionCargando) {
+        if (zonas.isNotEmpty() && !desconectado && !sesionCargando) {
+            delay(400)
+            withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta) }
+        }
+    }
     val rutasMapa = remember(rutas) {
         rutas.map { RutaMapa(it.traza.id, nombreVisible(it.linea), it.linea.tipo, cargarPuntos(it.traza.id)) }
     }
@@ -91,6 +107,7 @@ fun PantallaPrincipal(
                 insets = with(densidad) {
                     PaddingValues(top = altoFiltros.toDp(), bottom = altoAcciones.toDp())
                 },
+                onZonasVisibles = { zonas = it },
                 onRutaClick = { rutaSeleccionada = it }
             )
         } else {

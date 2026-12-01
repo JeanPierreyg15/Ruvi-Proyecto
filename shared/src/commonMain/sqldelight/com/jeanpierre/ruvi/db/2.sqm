@@ -1,0 +1,7 @@
+CREATE TABLE TrazaRemota (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    distancia_m REAL NOT NULL,
+    coordenadas TEXT NOT NULL,
+    propia_de TEXT
+);
