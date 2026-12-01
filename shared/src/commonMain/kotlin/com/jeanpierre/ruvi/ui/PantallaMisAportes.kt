@@ -61,6 +61,7 @@ fun PantallaMisAportes(
                             Button(
                                 onClick = onGrabar,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                    .descripcionAccion("Grabar mi primera ruta")
                             ) { Text("Grabar mi primera ruta") }
                         }
                     }
@@ -77,7 +78,11 @@ fun PantallaMisAportes(
 private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Unit) {
     val colores = MaterialTheme.colorScheme
     val tipo = TipoTransporte.desde(ruta.tipo)
-    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .descripcionAccion("Abrir detalle de ${nombreVisible(ruta)}")
+    ) {
         Row(
             Modifier.padding(Espacio.normal),
             horizontalArrangement = Arrangement.spacedBy(Espacio.normal)

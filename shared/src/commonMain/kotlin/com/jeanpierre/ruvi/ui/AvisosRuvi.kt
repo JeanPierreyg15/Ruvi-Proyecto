@@ -63,12 +63,18 @@ internal fun BienvenidaGrabacion(onContinuar: () -> Unit, onCancelar: () -> Unit
             }
         },
         confirmButton = {
-            Button(onClick = onContinuar, modifier = Modifier.heightIn(min = 48.dp)) {
+            Button(
+                onClick = onContinuar,
+                modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Continuar a los permisos de Android")
+            ) {
                 Text("Continuar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(
+                onClick = onCancelar,
+                modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Ahora no, volver a grabación")
+            ) {
                 Text("Ahora no")
             }
         }

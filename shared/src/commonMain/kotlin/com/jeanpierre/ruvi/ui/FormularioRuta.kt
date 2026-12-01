@@ -107,23 +107,24 @@ fun FormularioRuta(
                 },
                 isError = tipoContradictorio,
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().descripcionAccion("Nombre de la línea")
             )
             Text("Tarifa", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
                 TarifasRapidas.forEach { monto ->
+                    val etiqueta = if (monto == 0.0) "Sin tarifa" else formatoSoles(monto)
                     FilterChip(
                         selected = tarifaRapida == monto,
                         onClick = { tarifaRapida = monto },
-                        label = { Text(if (monto == 0.0) "Sin tarifa" else formatoSoles(monto)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        label = { Text(etiqueta) },
+                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion(etiqueta)
                     )
                 }
                 FilterChip(
                     selected = tarifaRapida == null,
                     onClick = { tarifaRapida = null },
                     label = { Text("Otra") },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Ingresar otra tarifa")
                 )
             }
             if (tarifaRapida == null) {
@@ -134,17 +135,18 @@ fun FormularioRuta(
                     isError = otraTarifa.isNotBlank() && tarifa == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().descripcionAccion("Tarifa en soles")
                 )
             }
             Button(
                 onClick = { tarifa?.let { onGuardar(nombre.trim(), tipo.clave, it) } },
                 enabled = nombre.isNotBlank() && !tipoContradictorio && tarifa != null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).descripcionAccion("Guardar ruta")
             ) { Text("Guardar ruta") }
             TextButton(
                 onClick = { confirmarDescarte = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .descripcionAccion("Descartar grabación")
             ) { Text("Descartar grabación") }
         }
         if (confirmarDescarte) {
@@ -155,11 +157,14 @@ fun FormularioRuta(
                 dismissButton = {
                     TextButton(
                         onClick = { confirmarDescarte = false },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Seguir editando la ruta")
                     ) { Text("Seguir editando") }
                 },
                 confirmButton = {
-                    TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(
+                        onClick = onDescartar,
+                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Confirmar descarte")
+                    ) {
                         Text("Descartar")
                     }
                 },
@@ -177,6 +182,7 @@ private fun SelectorTipo(tipo: TipoTransporte, oscuro: Boolean, onElegir: (TipoT
                     Surface(
                         selected = tipo == opcion,
                         onClick = { onElegir(opcion) },
+                        modifier = Modifier.descripcionAccion("Tipo ${opcion.etiqueta}"),
                         shape = MaterialTheme.shapes.medium,
                         color = if (tipo == opcion) MaterialTheme.colorScheme.secondaryContainer
                         else MaterialTheme.colorScheme.surfaceContainer
@@ -199,7 +205,7 @@ private fun SelectorTipo(tipo: TipoTransporte, oscuro: Boolean, onElegir: (TipoT
                         selected = tipo == opcion,
                         onClick = { onElegir(opcion) },
                         shape = SegmentedButtonDefaults.itemShape(indice, TipoTransporte.entries.size),
-                        modifier = Modifier.heightIn(min = 56.dp),
+                        modifier = Modifier.heightIn(min = 56.dp).descripcionAccion("Tipo ${opcion.etiqueta}"),
                         icon = {}
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

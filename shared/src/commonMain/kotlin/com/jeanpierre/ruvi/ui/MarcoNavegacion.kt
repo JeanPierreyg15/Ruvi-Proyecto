@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +40,7 @@ internal fun MarcoNavegacion(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (pantalla is Pantalla.Pestana) {
+                val colores = MaterialTheme.colorScheme
                 NavigationBar {
                     Pestanas.forEach { (pestana, nombre) ->
                         NavigationBarItem(
@@ -45,7 +48,14 @@ internal fun MarcoNavegacion(
                             onClick = { onSeleccionar(pestana) },
                             modifier = Modifier.semantics { contentDescription = nombre },
                             icon = { IconoPestana(pestana) },
-                            label = { Text(nombre) }
+                            label = { Text(nombre, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colores.onSecondaryContainer,
+                                selectedTextColor = colores.onSurface,
+                                indicatorColor = colores.secondaryContainer,
+                                unselectedIconColor = colores.onSurfaceVariant,
+                                unselectedTextColor = colores.onSurfaceVariant
+                            )
                         )
                     }
                 }

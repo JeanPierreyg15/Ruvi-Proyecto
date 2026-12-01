@@ -94,7 +94,8 @@ fun PantallaGrabar(
                 onClick = if (grabando) onDetener else onIniciar,
                 modifier = Modifier.fillMaxWidth()
                     .padding(top = Espacio.corto, bottom = Espacio.normal)
-                    .heightIn(min = 72.dp),
+                    .heightIn(min = 72.dp)
+                    .descripcionAccion(if (grabando) "Detener grabación" else "Iniciar grabación"),
                 colors = if (grabando) {
                     ButtonDefaults.buttonColors(containerColor = colores.error, contentColor = colores.onError)
                 } else {

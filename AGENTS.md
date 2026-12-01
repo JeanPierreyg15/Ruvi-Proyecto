@@ -42,7 +42,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
 | Backend | Supabase (PostgreSQL + PostGIS + Auth + Storage), librería `supabase-kt` | Pendiente |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
-| Navegación | `Navegador` propio (`ui/Navegador.kt`) sobre estado de Compose | En uso (MVP, ver sección 5) |
+| Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
 ## 4. Estado actual del código
 
@@ -70,8 +70,10 @@ ui/
   MapaRutas.kt         mapa principal: trazas con nombre; tocar una abre el resumen
   MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
   MapaComun.kt         estilos/colores por tema y tipo, caja de bounds
+  CreditosMapa.kt     atribución enlazada junto al logo, por encima de Grabar
   MotorMapa.kt         expect fun motorMapaDisponible()
-  Navegador.kt         pila de navegación y sealed interface Pantalla
+  Navegador.kt         pestañas principales y pila para las pantallas secundarias
+  MarcoNavegacion.kt  barra inferior compartida de las tres pestañas
   PantallaPrincipal.kt mapa a pantalla completa, filtros flotantes y resumen de ruta
   PantallaGrabar.kt    cronómetro, distancia, calidad del GPS y mapa en vivo
   PantallaMisAportes.kt tarjetas de rutas locales y acción cuando la lista está vacía
@@ -99,7 +101,7 @@ Flujo actual:
 3. El servicio inicia el `Grabador`; cada punto pasa por `FiltroGps` (precisión y velocidad) y se guarda en `BorradorPunto`.
 4. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
 5. Al guardar, `RutaRepository.guardar` simplifica la traza (Douglas-Peucker), recalcula distancia/duración y persiste ruta y puntos con `estado_sync = 'pendiente'`.
-6. En Principal, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis aportes se puede abrir directamente el detalle.
+6. En Mapa, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis rutas se puede abrir directamente el detalle.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
@@ -123,9 +125,9 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 - **APIs de cámara de MapLibre 0.20.0:** `fitCameraToBounds(boundingBox, CameraFit(...))`; `CameraFit(bearing, pitch, cameraPadding, fitPadding)`; `CameraUpdate(center, zoom, bearing, pitch, padding)`. Para inclinar la cámara sin perder la ruta, aplicar el `pitch` dentro del mismo `CameraFit` del ajuste, no con un `animateCamera` paralelo (se cancelan).
 - **`UnsatisfiedLinkError` es un `Error`, no una `Exception`.** La detección del motor se hace con `System.loadLibrary("maplibre-native-c")` en un `try/catch (Throwable)` (`expect/actual motorMapaDisponible()`), y si falla se muestra `RutaCanvas`.
 - **Clics en capas:** `LineLayer(onClick = { ... ClickResult.Consume })`, con `ClickResult` en `org.maplibre.compose.interaction`. Los datos se pasan con `GeoJsonData.Features(LineString(...))` y `rememberGeoJsonSource(data)`.
-- **Navegación propia:** se evitó agregar Navigation/Voyager/Decompose por no poder verificar su compatibilidad con Kotlin 2.4.21 / Compose 1.12.2. `Navegador` usa `mutableStateListOf` y `MainActivity` un `OnBackPressedCallback`. Si más adelante se adopta una librería, reemplazar solo `ui/Navegador.kt` y el callback.
+- **Navegación propia:** `MarcoNavegacion` muestra las pestañas de Material 3. Atrás desde Grabar o Detalle vuelve a la pantalla que los abrió; desde Mis rutas o Ajustes vuelve a Mapa sin acumular un historial de pestañas. `MainActivity` delega en `Navegador` con `OnBackPressedCallback`.
 - **Tests:** con el plugin `com.android.kotlin.multiplatform.library` la tarea correcta es `gradlew.bat :shared:testAndroidHostTest`. Los reportes quedan en `shared/build/test-results/testAndroidHostTest/`.
-- **Mapas de Ruvi:** Positron en 2D claro, Dark en 2D oscuro y Liberty al activar 3D. Conserva el control de atribución de MapLibre y reserva espacio para que los controles flotantes no lo tapen.
+- **Mapas de Ruvi:** Positron en 2D claro, una adaptación de Dark en 2D oscuro y Liberty en 3D. MapLibre 0.20.0 carga la adaptación con `BaseStyle.Json` desde `shared/src/commonMain/composeResources/files/mapas/ruvi-oscuro.json`; las teselas, los glifos y los iconos siguen viniendo de OpenFreeMap. Conserva los créditos visibles y sus enlaces en `CreditosMapa`.
 - **GPS en la interfaz:** el indicador toma la precisión del último punto aceptado por `Grabador` (buena hasta 15 m; regular por encima; sin señal si falta precisión reciente). No cambia los filtros ni la persistencia.
 - **iOS:** `MainViewController.kt` sigue llamando `App()` sin argumentos (desajuste previo). No afecta `:androidApp:assembleDebug`, pero habrá que actualizarlo al abordar la Fase E.
 - Los avisos amarillos del IDE (parámetros sin usar, `expect` sin verificar para iOS) no son errores.
@@ -159,13 +161,15 @@ Diseñada para usar Ruvi de pie, con una mano y bajo el sol: controles táctiles
 - **U3–U4:** Principal de borde a borde con filtros, nombres y hoja de resumen; Grabar con cronómetro, distancia, señal GPS y control grande al pie.
 - **U5–U7:** hoja de guardado con vista previa, tarifas rápidas y validación de concordancia entre nombre y tipo; tarjetas de aportes; detalle con estadísticas y confirmación de borrado.
 - **U8:** Ajustes por secciones, explicación previa a los permisos, aviso sin conexión en Principal y Grabar, ícono y pantalla de arranque Android, adaptación a texto grande y etiquetas de accesibilidad.
+- **U9:** barra inferior con Mapa, Mis rutas y Ajustes; barra superior con Atrás en Grabar y Detalle; filtros rellenos cuando están activos; mapa oscuro con calles y etiquetas más claras; atribución separada del logo y de Grabar; fechas como «30 nov» y tarjetas con indicador de apertura; etiquetas accesibles y revisión del contraste de textos pequeños.
 
 Verificación: compilación de Android exitosa y **9 pruebas aprobadas** en `:shared:testAndroidHostTest`. U1–U4 cuentan con visto bueno del autor. El APK de depuración está en `androidApp/build/outputs/apk/debug/androidApp-debug.apk` y se puede instalar encima conservando las rutas. La fase no cambió el esquema, los repositorios ni la lógica de grabación.
 
 Revisión manual pendiente en el emulador:
 - **U5:** detener una grabación, revisar la vista previa y las tarifas, y confirmar que «Micro 3» no se puede guardar como Combi.
-- **U6–U7:** revisar «Sin tarifa» y «Solo en este teléfono» en Mis aportes; abrir el detalle y cancelar un borrado sin perder la ruta.
+- **U6–U7:** revisar «Sin tarifa» y «Solo en este teléfono» en Mis rutas; abrir el detalle y cancelar un borrado sin perder la ruta.
 - **U8:** con permisos aún sin conceder, comprobar que la bienvenida aparezca antes del diálogo del sistema. Activar y desactivar modo avión con Wi‑Fi apagado para revisar el aviso. Revisar el arranque en frío, el contraste en ambos temas y la navegación con texto grande y TalkBack.
+- **U9:** probar las tres pestañas y volver desde Grabar y Detalle con el botón del sistema. En Mapa, desactivar un filtro y comparar claro/oscuro a igual zoom; comprobar que logo, créditos y Grabar se vean completos y que los enlaces de atribución abran. En Mis rutas, comprobar la fecha corta, el indicador de apertura y el estado vacío. Con TalkBack, recorrer los controles y probar los filtros.
 
 ### Fase B: backend con Supabase
 

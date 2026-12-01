@@ -97,7 +97,10 @@ internal fun CreditosMapa(oscuroPersonalizado: Boolean) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { abierto = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(
+                    onClick = { abierto = false },
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Cerrar créditos del mapa")
+                ) {
                     Text("Cerrar")
                 }
             }
@@ -109,6 +112,6 @@ internal fun CreditosMapa(oscuroPersonalizado: Boolean) {
 private fun EnlaceCredito(nombre: String, url: String, abrir: (String) -> Unit) {
     TextButton(
         onClick = { runCatching { abrir(url) } },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion("Abrir $nombre")
     ) { Text(nombre) }
 }

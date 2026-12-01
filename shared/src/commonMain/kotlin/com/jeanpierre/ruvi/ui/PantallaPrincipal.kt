@@ -37,7 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
@@ -76,6 +78,15 @@ fun PantallaPrincipal(
                 oscuro = oscuro,
                 modifier = Modifier.fillMaxSize().semantics {
                     contentDescription = "Mapa de rutas. También puedes abrirlas desde Mis rutas."
+                    // Android limita la cantidad de acciones por nodo; la lista ofrece todas.
+                    customActions = visibles.asSequence().filter { it.puntos.size >= 2 }
+                        .take(20)
+                        .map { ruta ->
+                            CustomAccessibilityAction("Ver ruta ${ruta.nombre}") {
+                                rutaSeleccionada = ruta.id
+                                true
+                            }
+                        }.toList()
                 },
                 insets = with(densidad) {
                     PaddingValues(top = altoFiltros.toDp(), bottom = altoAcciones.toDp())
@@ -112,7 +123,11 @@ fun PantallaPrincipal(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
                 ) {
-                    Text("Toca un tipo para mostrarlo u ocultarlo", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Toca un tipo para mostrarlo u ocultarlo",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
@@ -138,7 +153,7 @@ fun PantallaPrincipal(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .fillMaxWidth()
                 .padding(horizontal = Espacio.normal, vertical = Espacio.corto)
-                .heightIn(min = 60.dp)
+                .heightIn(min = 60.dp).descripcionAccion("Abrir grabación de ruta")
         ) {
             Text("Grabar", style = MaterialTheme.typography.titleMedium)
         }
@@ -169,6 +184,9 @@ private fun FiltroTransporte(
     Surface(
         selected = seleccionado,
         onClick = onClick,
+        modifier = Modifier.descripcionAccion(
+            if (seleccionado) "Ocultar ${tipo.etiqueta}" else "Mostrar ${tipo.etiqueta}"
+        ),
         shape = MaterialTheme.shapes.large,
         color = if (seleccionado) colores.secondaryContainer else colores.surface,
         contentColor = if (seleccionado) colores.onSecondaryContainer else colores.onSurface,
@@ -220,7 +238,11 @@ private fun ResumenRutaEnMapa(
                 "${tarifaVisible(ruta.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
-            Button(onClick = onDetalle, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Button(
+                onClick = onDetalle,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .descripcionAccion("Ver detalle de ${nombreVisible(ruta)}")
+            ) {
                 Text("Ver detalle")
             }
         }

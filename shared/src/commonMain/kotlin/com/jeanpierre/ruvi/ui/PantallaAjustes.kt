@@ -53,7 +53,7 @@ fun PantallaAjustes(
                                     selected = tema == opcion,
                                     onClick = { onCambiarTema(opcion) },
                                     role = Role.RadioButton
-                                ),
+                                ).descripcionAccion("Tema ${opcion.etiqueta}"),
                             horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -71,6 +71,7 @@ fun PantallaAjustes(
                 Button(
                     onClick = onAbrirAjustesBateria,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .descripcionAccion("Abrir ajustes de batería del teléfono")
                 ) { Text("Abrir ajustes de batería") }
             }
         }

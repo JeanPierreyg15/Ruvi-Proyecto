@@ -94,7 +94,8 @@ fun DetalleRuta(
             }
             OutlinedButton(
                 onClick = { confirmaEliminar = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .descripcionAccion("Eliminar ruta $nombre"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error)
             ) { Text("Eliminar ruta") }
         }
@@ -108,7 +109,7 @@ fun DetalleRuta(
             dismissButton = {
                 TextButton(
                     onClick = { confirmaEliminar = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Cancelar borrado")
                 ) { Text("Cancelar") }
             },
             confirmButton = {
@@ -117,7 +118,7 @@ fun DetalleRuta(
                         confirmaEliminar = false
                         onEliminar()
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Confirmar borrado de $nombre"),
                     colors = ButtonDefaults.buttonColors(containerColor = colores.error, contentColor = colores.onError)
                 ) { Text("Eliminar") }
             }
