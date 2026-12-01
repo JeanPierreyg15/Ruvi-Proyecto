@@ -1,9 +1,6 @@
 package com.jeanpierre.ruvi
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +19,7 @@ import com.jeanpierre.ruvi.ui.PantallaAjustes
 import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
+import com.jeanpierre.ruvi.ui.tema.TemaRuvi
 
 @Composable
 fun App(
@@ -40,7 +38,7 @@ fun App(
         Tema.OSCURO -> true
     }
 
-    MaterialTheme(colorScheme = if (oscuro) darkColorScheme() else lightColorScheme()) {
+    TemaRuvi(oscuro) {
         var rutas by remember { mutableStateOf(repositorio.listar()) }
 
         val pendiente = grabador.pendiente

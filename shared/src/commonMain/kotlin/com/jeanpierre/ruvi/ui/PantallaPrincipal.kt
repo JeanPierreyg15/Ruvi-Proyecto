@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
@@ -22,8 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
-
-private val TIPOS = listOf("micro", "combi", "colectivo")
+import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconoTransporte
+import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 
 @Composable
 fun PantallaPrincipal(
@@ -35,11 +37,11 @@ fun PantallaPrincipal(
     onAportes: () -> Unit,
     onAjustes: () -> Unit
 ) {
-    var filtros by remember { mutableStateOf(TIPOS.toSet()) }
+    var filtros by remember { mutableStateOf(TipoTransporte.entries.toSet()) }
 
     val visibles = remember(rutas, filtros) {
         rutas
-            .filter { it.tipo.lowercase() in filtros }
+            .filter { TipoTransporte.desde(it.tipo) in filtros }
             .map { RutaMapa(it.id, it.nombre, it.tipo, cargarPuntos(it.id)) }
     }
 
@@ -51,16 +53,18 @@ fun PantallaPrincipal(
         )
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.normal),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            TIPOS.forEach { tipo ->
+            TipoTransporte.entries.forEach { tipo ->
                 FilterChip(
                     selected = tipo in filtros,
                     onClick = {
                         filtros = if (tipo in filtros) filtros - tipo else filtros + tipo
                     },
-                    label = { Text(tipo.replaceFirstChar { it.uppercase() }) }
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    leadingIcon = { IconoTransporte(tipo, tipo.color(oscuro)) },
+                    label = { Text(tipo.etiqueta) }
                 )
             }
         }

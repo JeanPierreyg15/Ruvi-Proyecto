@@ -2,6 +2,7 @@ package com.jeanpierre.ruvi.ui
 
 import androidx.compose.ui.graphics.Color
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import org.maplibre.spatialk.geojson.BoundingBox
 
 fun urlEstilo(oscuro: Boolean) =
@@ -24,9 +25,6 @@ internal fun colorBorde(oscuro: Boolean): Color =
     if (oscuro) Color.Black else Color.White
 
 /** Color de la línea según el tipo de transporte y el tema. */
-internal fun colorTipo(tipo: String, oscuro: Boolean): Color = when (tipo.lowercase()) {
-    "micro" -> if (oscuro) Color(0xFF90CAF9) else Color(0xFF1565C0)
-    "combi" -> if (oscuro) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
-    "colectivo" -> if (oscuro) Color(0xFFFFCC80) else Color(0xFFE65100)
-    else -> if (oscuro) Color(0xFFD0BCFF) else Color(0xFF6650A4)
-}
+internal fun colorTipo(tipo: String, oscuro: Boolean): Color =
+    TipoTransporte.desde(tipo)?.color(oscuro)
+        ?: if (oscuro) Color(0xFF8CE0D5) else Color(0xFF005652)
