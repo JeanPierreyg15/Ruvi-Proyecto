@@ -15,7 +15,7 @@ sealed interface EstadoSesion {
     data object Invitado : EstadoSesion
     data object NoConfigurada : EstadoSesion
     data object NoVerificada : EstadoSesion
-    data class Autenticada(val correo: String?) : EstadoSesion
+    data class Autenticada(val correo: String?, val usuarioId: String?) : EstadoSesion
 }
 
 sealed interface ResultadoAuth {

@@ -1,8 +1,11 @@
 package com.jeanpierre.ruvi.data
 
+import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.ResultadoAuth
+import com.jeanpierre.ruvi.domain.SincronizacionRepository
+import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
@@ -13,15 +16,24 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.logging.LogLevel
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-fun crearAuthRepository(configuracion: ConfiguracionSupabase): AuthRepository {
-    if (!configuracion.disponible) return AuthNoConfigurada
+class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabase) {
+    private val cliente = crearClienteSupabase(configuracion)
+    val auth: AuthRepository = cliente?.let { AuthRepositorySupabase(it.auth) } ?: AuthNoConfigurada
+    val sincronizacion: SincronizacionRepository = SincronizacionRepositorySupabase(db) { funcion, datos ->
+        checkNotNull(cliente).postgrest.rpc(funcion, datos)
+    }
+}
 
-    val cliente = createSupabaseClient(configuracion.url, configuracion.claveAnon) {
+private fun crearClienteSupabase(configuracion: ConfiguracionSupabase): SupabaseClient? {
+    if (!configuracion.disponible) return null
+
+    return createSupabaseClient(configuracion.url, configuracion.claveAnon) {
         defaultLogLevel = LogLevel.NONE
         install(Auth) {
             autoLoadFromStorage = true
@@ -30,7 +42,6 @@ fun crearAuthRepository(configuracion: ConfiguracionSupabase): AuthRepository {
         }
         install(Postgrest)
     }
-    return AuthRepositorySupabase(cliente.auth)
 }
 
 private class AuthRepositorySupabase(private val auth: Auth) : AuthRepository {
@@ -39,7 +50,8 @@ private class AuthRepositorySupabase(private val auth: Auth) : AuthRepository {
             SessionStatus.Initializing -> EstadoSesion.Cargando
             is SessionStatus.NotAuthenticated -> EstadoSesion.Invitado
             is SessionStatus.RefreshFailure -> EstadoSesion.NoVerificada
-            is SessionStatus.Authenticated -> EstadoSesion.Autenticada(estado.session.user?.email)
+            is SessionStatus.Authenticated ->
+                EstadoSesion.Autenticada(estado.session.user?.email, estado.session.user?.id)
         }
     }.distinctUntilChanged()
 
