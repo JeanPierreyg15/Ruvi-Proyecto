@@ -138,17 +138,22 @@ fun App(
         val pantalla = navegador.actual
         MarcoNavegacion(pantalla, navegador::seleccionar) {
             when (pantalla) {
-                Pantalla.Principal -> PantallaPrincipal(
-                    rutas = rutas.filterNot { it.borradoPendiente },
-                    oscuro = oscuro,
-                    desconectado = desconectado,
-                    sincronizacion = sincronizacion,
-                    cuenta = (sesion as? EstadoSesion.Autenticada)?.usuarioId,
-                    sesionCargando = sesion == EstadoSesion.Cargando,
-                    cargarPuntos = { id -> repositorio.puntos(id) },
-                    onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
-                    onGrabar = { navegador.ir(Pantalla.Grabar) }
-                )
+                Pantalla.Principal -> {
+                    val remotas by repositorio.rutasRemotas.collectAsState(initial = emptyList())
+                    PantallaPrincipal(
+                        rutas = rutas.filterNot { it.borradoPendiente },
+                        remotas = remotas,
+                        oscuro = oscuro,
+                        desconectado = desconectado,
+                        sincronizacion = sincronizacion,
+                        cuenta = (sesion as? EstadoSesion.Autenticada)?.usuarioId,
+                        cuentaLocal = cuentaLocal,
+                        sesionCargando = sesion == EstadoSesion.Cargando,
+                        cargarPuntos = { id -> repositorio.puntos(id) },
+                        onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                        onGrabar = { navegador.ir(Pantalla.Grabar) }
+                    )
+                }
                 Pantalla.Grabar -> {
                     val requiereAviso = requiereAvisoDePermisos()
                     PantallaGrabar(

@@ -13,6 +13,12 @@ import ruvi.shared.generated.resources.Res
 private val FondoMapaOscuro = BaseStyle.Json(
     """{"version":8,"sources":{},"layers":[{"id":"fondo","type":"background","paint":{"background-color":"#0C0C0C"}}]}"""
 )
+private val FondoMapaClaro = BaseStyle.Json(
+    """{"version":8,"sources":{},"layers":[{"id":"fondo","type":"background","paint":{"background-color":"#EEEEEB"}}]}"""
+)
+
+internal fun estiloMapaSinConexion(oscuro: Boolean): BaseStyle =
+    if (oscuro) FondoMapaOscuro else FondoMapaClaro
 
 @Composable
 internal fun estiloMapa(oscuro: Boolean, tresD: Boolean = false): BaseStyle {

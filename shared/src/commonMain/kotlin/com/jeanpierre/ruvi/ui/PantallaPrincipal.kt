@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.ZonaMapa
 import com.jeanpierre.ruvi.ui.tema.Espacio
@@ -59,10 +60,12 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PantallaPrincipal(
     rutas: List<RutaResumen>,
+    remotas: List<RutaRemota>,
     oscuro: Boolean,
     desconectado: Boolean,
     sincronizacion: SincronizacionRepository,
     cuenta: String?,
+    cuentaLocal: String?,
     sesionCargando: Boolean,
     cargarPuntos: (String) -> List<PuntoGps>,
     onRutaClick: (String) -> Unit,
@@ -85,11 +88,24 @@ fun PantallaPrincipal(
             withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta, forzar) }
         }
     }
-    val rutasMapa = remember(rutas) {
-        rutas.map { RutaMapa(it.traza.id, nombreVisible(it.linea), it.linea.tipo, cargarPuntos(it.traza.id)) }
+    val locales = remember(rutas, cuentaLocal) {
+        rutas.map {
+            RutaMapa(
+                it.traza.id, it.linea, it.traza.distanciaM, cargarPuntos(it.traza.id),
+                propia = it.usuarioId == null || it.usuarioId == cuentaLocal, local = true
+            )
+        }
+    }
+    val rutasMapa = remember(locales, remotas, cuentaLocal) {
+        (locales + remotas.map {
+            RutaMapa(
+                it.id, it.linea, it.distanciaM, it.puntos,
+                propia = cuentaLocal != null && it.propiaDe == cuentaLocal, local = false
+            )
+        }).distinctBy { it.id }
     }
     val visibles = remember(rutasMapa, filtros) {
-        rutasMapa.filter { TipoTransporte.desde(it.tipo) in filtros }
+        rutasMapa.filter { TipoTransporte.desde(it.linea.tipo) in filtros }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -97,13 +113,14 @@ fun PantallaPrincipal(
             MapaRutas(
                 rutas = visibles,
                 oscuro = oscuro,
+                desconectado = desconectado,
                 modifier = Modifier.fillMaxSize().semantics {
                     contentDescription = "Mapa de rutas. También puedes abrirlas desde Mis rutas."
                     // Android limita la cantidad de acciones por nodo; la lista ofrece todas.
                     customActions = visibles.asSequence().filter { it.puntos.size >= 2 }
                         .take(20)
                         .map { ruta ->
-                            CustomAccessibilityAction("Ver ruta ${ruta.nombre}") {
+                            CustomAccessibilityAction("Ver ruta ${ruta.nombre}. ${ruta.autoria}") {
                                 rutaSeleccionada = ruta.id
                                 true
                             }
@@ -188,14 +205,14 @@ fun PantallaPrincipal(
         }
     }
 
-    rutas.firstOrNull { it.traza.id == rutaSeleccionada }?.let { ruta ->
+    rutasMapa.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
         ResumenRutaEnMapa(
             ruta = ruta,
             oscuro = oscuro,
             onCerrar = { rutaSeleccionada = null },
             onDetalle = {
                 rutaSeleccionada = null
-                onRutaClick(ruta.traza.id)
+                onRutaClick(ruta.id)
             }
         )
     }
@@ -235,7 +252,7 @@ private fun FiltroTransporte(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ResumenRutaEnMapa(
-    ruta: RutaResumen,
+    ruta: RutaMapa,
     oscuro: Boolean,
     onCerrar: () -> Unit,
     onDetalle: () -> Unit
@@ -253,7 +270,8 @@ private fun ResumenRutaEnMapa(
                 .padding(bottom = Espacio.amplio),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            Text(nombreVisible(ruta.linea), style = MaterialTheme.typography.headlineSmall)
+            Text(ruta.nombre, style = MaterialTheme.typography.headlineSmall)
+            Text(ruta.autoria, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TipoTransporte.desde(ruta.linea.tipo)?.let { tipo ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
@@ -264,15 +282,17 @@ private fun ResumenRutaEnMapa(
                 }
             }
             Text(
-                "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.traza.distanciaM)}",
+                "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
-            Button(
-                onClick = onDetalle,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .descripcionAccion("Ver detalle de ${nombreVisible(ruta.linea)}")
-            ) {
-                Text("Ver detalle")
+            if (ruta.propia && ruta.local) {
+                Button(
+                    onClick = onDetalle,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .descripcionAccion("Ver detalle de ${ruta.nombre}")
+                ) {
+                    Text("Ver detalle")
+                }
             }
         }
     }

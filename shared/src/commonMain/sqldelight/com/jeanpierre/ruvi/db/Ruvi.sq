@@ -123,6 +123,12 @@ SET linea_id = :linea, distancia_m = :distancia, coordenadas = :coordenadas,
     propia_de = coalesce(:propia, propia_de)
 WHERE id = :id;
 
+listarRemotas:
+SELECT TrazaRemota.*, Linea.nombre, Linea.tipo, Linea.tarifa
+FROM TrazaRemota JOIN Linea ON Linea.id = TrazaRemota.linea_id
+WHERE NOT EXISTS (SELECT 1 FROM Traza WHERE Traza.id = TrazaRemota.id)
+ORDER BY TrazaRemota.id;
+
 eliminarTrazaRemota:
 DELETE FROM TrazaRemota WHERE id = ?;
 

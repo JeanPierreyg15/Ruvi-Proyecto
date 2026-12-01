@@ -11,6 +11,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.RecuadroMapa
 import com.jeanpierre.ruvi.domain.ZonaMapa
@@ -34,31 +35,38 @@ import org.maplibre.spatialk.geojson.Position
 
 data class RutaMapa(
     val id: String,
-    val nombre: String,
-    val tipo: String,
-    val puntos: List<PuntoGps>
-)
+    val linea: Linea,
+    val distanciaM: Double,
+    val puntos: List<PuntoGps>,
+    val propia: Boolean,
+    val local: Boolean
+) {
+    val nombre: String get() = nombreVisible(linea)
+    val autoria: String get() = if (propia) "Tuya" else "Otra persona"
+}
 
 /** Mapa principal: dibuja todas las rutas y permite tocar una para abrirla. */
 @Composable
 fun MapaRutas(
     rutas: List<RutaMapa>,
     oscuro: Boolean,
+    desconectado: Boolean,
     modifier: Modifier = Modifier,
     insets: PaddingValues = PaddingValues(0.dp),
     onZonasVisibles: (List<ZonaMapa>) -> Unit,
     onRutaClick: (String) -> Unit
 ) {
-    val conLinea = rutas.filter { it.puntos.size >= 2 }
-    val todosLosPuntos = conLinea.flatMap { it.puntos }
+    val conLinea = remember(rutas) { rutas.filter { it.puntos.size >= 2 }.sortedBy { it.propia } }
+    // La caché y los filtros nunca recentran la cámara ni disparan otra consulta.
+    val puntosIniciales = remember { conLinea.filter { it.local }.flatMap { it.puntos } }
 
-    val centro = remember(todosLosPuntos) {
-        if (todosLosPuntos.isEmpty()) {
+    val centro = remember(puntosIniciales) {
+        if (puntosIniciales.isEmpty()) {
             Position(longitude = -75.7286, latitude = -14.0678)
         } else {
             Position(
-                longitude = (todosLosPuntos.minOf { it.lon } + todosLosPuntos.maxOf { it.lon }) / 2,
-                latitude = (todosLosPuntos.minOf { it.lat } + todosLosPuntos.maxOf { it.lat }) / 2
+                longitude = (puntosIniciales.minOf { it.lon } + puntosIniciales.maxOf { it.lon }) / 2,
+                latitude = (puntosIniciales.minOf { it.lat } + puntosIniciales.maxOf { it.lat }) / 2
             )
         }
     }
@@ -66,7 +74,7 @@ fun MapaRutas(
     val colorEtiqueta = MaterialTheme.colorScheme.onSurface
     val bordeEtiqueta = MaterialTheme.colorScheme.surface
     val estado = rememberMapState(
-        baseStyle = estiloMapa(oscuro),
+        baseStyle = if (desconectado) estiloMapaSinConexion(oscuro) else estiloMapa(oscuro),
         initialCameraPosition = CameraPosition(center = centro, zoom = 12.0)
     ) {
         conLinea.forEach { ruta ->
@@ -79,20 +87,20 @@ fun MapaRutas(
                     id = "borde-${ruta.id}",
                     source = fuente,
                     color = const(colorBorde(oscuro)),
-                    width = const(10.dp)
+                    width = const(if (ruta.propia) 10.dp else 6.dp)
                 )
                 LineLayer(
                     id = "ruta-${ruta.id}",
                     source = fuente,
-                    color = const(colorTipo(ruta.tipo, oscuro)),
-                    width = const(6.dp),
+                    color = const(colorTipo(ruta.linea.tipo, oscuro)),
+                    width = const(if (ruta.propia) 6.dp else 4.dp),
                     hitPadding = 14.dp,
                     onClick = {
                         onRutaClick(ruta.id)
                         ClickResult.Consume
                     }
                 )
-                SymbolLayer(
+                if (!desconectado) SymbolLayer(
                     id = "nombre-${ruta.id}",
                     source = fuente,
                     placement = const(SymbolPlacement.LineCenter),
@@ -123,8 +131,8 @@ fun MapaRutas(
         }.collect { publicarZonas.value(it) }
     }
 
-    LaunchedEffect(todosLosPuntos, insets) {
-        val caja = cajaDe(todosLosPuntos)
+    LaunchedEffect(estado) {
+        val caja = cajaDe(puntosIniciales)
         if (caja != null) {
             estado.fitCameraToBounds(
                 boundingBox = caja,

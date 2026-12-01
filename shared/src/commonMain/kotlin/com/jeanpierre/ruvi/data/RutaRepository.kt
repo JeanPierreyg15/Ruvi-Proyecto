@@ -6,16 +6,21 @@ import com.jeanpierre.ruvi.domain.DestinoTraza
 import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.Ruta
+import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.Sentido
 import com.jeanpierre.ruvi.domain.Traza
 import com.jeanpierre.ruvi.util.TrazaCandidata
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
 import com.jeanpierre.ruvi.util.simplificarRuta
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlin.uuid.Uuid
 
 data class RutaResumen(
@@ -78,13 +83,25 @@ class RutaRepository(private val db: RuviDatabase) {
             )
         }
 
-    val rutas = callbackFlow {
-        val consulta = db.ruviQueries.listarTrazas()
+    val rutas = db.ruviQueries.listarTrazas().observarCambios().map { listar() }.distinctUntilChanged()
+
+    internal fun listarRemotas(): List<RutaRemota> =
+        db.ruviQueries.listarRemotas().executeAsList().map {
+            RutaRemota(
+                it.id, Linea(it.linea_id, it.nombre, it.tipo, it.tarifa), it.distancia_m,
+                leerCoordenadas(Json.parseToJsonElement(it.coordenadas).jsonArray), it.propia_de
+            )
+        }
+
+    val rutasRemotas = db.ruviQueries.listarRemotas().observarCambios().map { listarRemotas() }
+        .distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun Query<*>.observarCambios() = callbackFlow {
         val observador = Query.Listener { trySend(Unit) }
-        consulta.addListener(observador)
+        addListener(observador)
         trySend(Unit)
-        awaitClose { consulta.removeListener(observador) }
-    }.conflate().map { listar() }.distinctUntilChanged()
+        awaitClose { removeListener(observador) }
+    }.conflate()
 
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
