@@ -21,8 +21,6 @@ import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.overlay.MapOverlay
-import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.util.DpPadding
@@ -126,6 +124,6 @@ fun MapaRutas(
         viewportInsets = insets,
         interactions = InteraccionesMapa2D
     ) {
-        include(MapOverlay.AttributionOnly)
+        CreditosMapa(oscuroPersonalizado = oscuro)
     }
 }

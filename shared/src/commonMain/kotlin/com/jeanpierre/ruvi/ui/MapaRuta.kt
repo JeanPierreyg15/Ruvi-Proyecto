@@ -26,8 +26,6 @@ import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.overlay.MapOverlay
-import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.util.DpPadding
@@ -95,7 +93,7 @@ fun MapaRuta(
             state = estado,
             modifier = Modifier.fillMaxSize(),
             interactions = if (tresD) MapInteractions.Standard else InteraccionesMapa2D
-        ) { include(MapOverlay.AttributionOnly) }
+        ) { CreditosMapa(oscuroPersonalizado = oscuro && !tresD) }
         Button(
             onClick = { tresD = !tresD },
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).heightIn(min = 48.dp)
