@@ -6,6 +6,7 @@ import com.jeanpierre.ruvi.data.BorradorRepository
 import com.jeanpierre.ruvi.data.ConfiguracionSupabase
 import com.jeanpierre.ruvi.data.DriverFactory
 import com.jeanpierre.ruvi.data.RutaRepository
+import com.jeanpierre.ruvi.data.crearAuthRepository
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.ui.Navegador
@@ -21,6 +22,7 @@ class RuviApp : Application() {
         url = BuildConfig.SUPABASE_URL,
         claveAnon = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     )
+    val authRepository by lazy { crearAuthRepository(configuracionSupabase) }
 
     val grabador: Grabador by lazy {
         Grabador(UbicacionProviderAndroid(this), borrador).also { it.recuperarBorrador() }
