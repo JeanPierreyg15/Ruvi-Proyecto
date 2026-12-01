@@ -4,34 +4,66 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.jeanpierre.ruvi.util.FiltroGps
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
 
-class Grabador(private val ubicacion: UbicacionProvider) {
+class Grabador(
+    private val ubicacion: UbicacionProvider,
+    private val borrador: BorradorGrabacion? = null
+) {
 
     val puntos = mutableStateListOf<PuntoGps>()
+    var pendiente by mutableStateOf<Ruta?>(null)
     var grabando by mutableStateOf(false)
         private set
 
+    private val filtro = FiltroGps()
+
     fun iniciar() {
         puntos.clear()
+        pendiente = null
+        filtro.reiniciar()
+        borrador?.iniciar()
         grabando = true
         ubicacion.iniciar { punto ->
-            if ((punto.precisionM ?: 0f) > 50f) return@iniciar
-
-            val anterior = puntos.lastOrNull()
-            if (anterior != null) {
-                val dtS = (punto.tiempoMs - anterior.tiempoMs) / 1000.0
-                val dist = com.jeanpierre.ruvi.util.distanciaMetros(anterior, punto)
-                // descarta saltos imposibles (> 40 m/s = 144 km/h)
-                if (dtS > 0 && dist / dtS > 40.0) return@iniciar
-            }
+            if (!filtro.aceptar(punto)) return@iniciar
             puntos.add(punto)
+            borrador?.agregar(punto)
         }
     }
 
     fun detener() {
         ubicacion.detener()
         grabando = false
+    }
+
+    /** Descarta el borrador actual (al guardar o al descartar la ruta). */
+    fun descartar() {
+        puntos.clear()
+        pendiente = null
+        borrador?.limpiar()
+    }
+
+    fun limpiarBorrador() {
+        borrador?.limpiar()
+    }
+
+    /**
+     * Si quedaron puntos de una grabación anterior (proceso muerto), los carga
+     * y deja la ruta en [pendiente] para que el usuario pueda guardarla.
+     */
+    fun recuperarBorrador() {
+        if (grabando || puntos.isNotEmpty()) return
+        val recuperados = borrador?.puntos().orEmpty()
+        if (recuperados.size < 2) return
+
+        puntos.addAll(recuperados)
+        pendiente = Ruta(
+            id = "recuperada-${recuperados.first().tiempoMs}",
+            puntos = recuperados,
+            distanciaM = distanciaTotalMetros(recuperados),
+            duracionS = (recuperados.last().tiempoMs - recuperados.first().tiempoMs) / 1000
+        )
     }
 
     fun distanciaM(): Double = distanciaTotalMetros(puntos)

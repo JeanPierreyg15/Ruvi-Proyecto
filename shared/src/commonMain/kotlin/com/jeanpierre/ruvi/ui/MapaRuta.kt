@@ -1,0 +1,97 @@
+package com.jeanpierre.ruvi.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.jeanpierre.ruvi.domain.PuntoGps
+import org.maplibre.compose.camera.CameraFit
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.sources.GeoJsonData
+import org.maplibre.compose.sources.rememberGeoJsonSource
+import org.maplibre.compose.style.BaseStyle
+import org.maplibre.compose.util.DpPadding
+import org.maplibre.spatialk.geojson.LineString
+import org.maplibre.spatialk.geojson.Position
+
+@Composable
+fun MapaRuta(
+    puntos: List<PuntoGps>,
+    oscuro: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val centro = remember(puntos) {
+        if (puntos.isEmpty()) {
+            Position(longitude = -75.7286, latitude = -14.0678)
+        } else {
+            Position(
+                longitude = (puntos.minOf { it.lon } + puntos.maxOf { it.lon }) / 2,
+                latitude = (puntos.minOf { it.lat } + puntos.maxOf { it.lat }) / 2
+            )
+        }
+    }
+
+    val linea = remember(puntos) {
+        LineString(puntos.map { Position(longitude = it.lon, latitude = it.lat) })
+    }
+
+    val estado = rememberMapState(
+        baseStyle = BaseStyle.Uri(urlEstilo(oscuro)),
+        initialCameraPosition = CameraPosition(center = centro, zoom = 14.0)
+    ) {
+        val fuente = rememberGeoJsonSource(GeoJsonData.Features(linea))
+        LineLayer(
+            id = "ruta-borde",
+            source = fuente,
+            color = const(colorBorde(oscuro)),
+            width = const(8.dp)
+        )
+        LineLayer(
+            id = "ruta",
+            source = fuente,
+            color = const(if (oscuro) Color(0xFFD0BCFF) else Color(0xFF6650A4)),
+            width = const(5.dp)
+        )
+    }
+
+    var tresD by remember { mutableStateOf(false) }
+
+    // A3 + A5: encaja la cámara a la ruta completa, en 2D (pitch 0) o 3D (pitch 50).
+    LaunchedEffect(puntos, tresD) {
+        val caja = cajaDe(puntos)
+        if (caja != null) {
+            estado.fitCameraToBounds(
+                boundingBox = caja,
+                fit = CameraFit(
+                    pitch = if (tresD) 50.0 else 0.0,
+                    fitPadding = DpPadding(left = 24.dp, top = 24.dp, right = 24.dp, bottom = 24.dp)
+                )
+            )
+        }
+    }
+
+    Box(modifier = modifier) {
+        MaplibreMap(state = estado, modifier = Modifier.fillMaxSize())
+        Button(
+            onClick = { tresD = !tresD },
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+        ) {
+            Text(if (tresD) "2D" else "3D")
+        }
+    }
+}

@@ -1,16 +1,23 @@
 package com.jeanpierre.ruvi
 
 import android.app.Application
+import com.jeanpierre.ruvi.data.AjustesRepository
+import com.jeanpierre.ruvi.data.BorradorRepository
 import com.jeanpierre.ruvi.data.DriverFactory
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.ui.Navegador
 
 class RuviApp : Application() {
-    val grabador: Grabador by lazy { Grabador(UbicacionProviderAndroid(this)) }
+    private val db by lazy { RuviDatabase(DriverFactory(this).crear()) }
+    private val borrador by lazy { BorradorRepository(db) }
 
-    val repositorio: RutaRepository by lazy {
-        RutaRepository(RuviDatabase(DriverFactory(this).crear()))
+    val repositorio: RutaRepository by lazy { RutaRepository(db) }
+    val ajustes: AjustesRepository by lazy { AjustesRepository(db) }
+    val navegador: Navegador by lazy { Navegador() }
+
+    val grabador: Grabador by lazy {
+        Grabador(UbicacionProviderAndroid(this), borrador).also { it.recuperarBorrador() }
     }
 }
-

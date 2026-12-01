@@ -39,6 +39,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
@@ -48,6 +49,7 @@ kotlin {
             implementation(libs.sqldelight.native.driver)
         }
         commonMain.dependencies {
+            implementation(libs.maplibre.compose)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

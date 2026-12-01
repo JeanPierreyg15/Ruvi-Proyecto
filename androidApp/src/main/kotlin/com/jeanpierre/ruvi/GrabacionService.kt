@@ -13,9 +13,6 @@ import androidx.core.app.NotificationCompat
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.Ruta
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 class GrabacionService : Service() {
@@ -49,21 +46,17 @@ class GrabacionService : Service() {
     }
 
     private fun detenerTodo() {
-        val app = application as RuviApp
         if (grabador.grabando) {
             val pts = grabador.puntos.toList()
+            grabador.detener()
             if (pts.size >= 2) {
-                val ahora = System.currentTimeMillis()
-                val nombre = "Ruta " + SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(ahora))
-                val ruta = Ruta(
+                grabador.pendiente = Ruta(
                     id = UUID.randomUUID().toString(),
                     puntos = pts,
                     distanciaM = distanciaTotalMetros(pts),
                     duracionS = (pts.last().tiempoMs - pts.first().tiempoMs) / 1000
                 )
-                app.repositorio.guardar(ruta, nombre, "combi", ahora)
             }
-            grabador.detener()
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

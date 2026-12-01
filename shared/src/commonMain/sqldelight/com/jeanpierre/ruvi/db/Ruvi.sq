@@ -2,6 +2,7 @@ CREATE TABLE RutaGuardada (
     id TEXT NOT NULL PRIMARY KEY,
     nombre TEXT NOT NULL,
     tipo TEXT NOT NULL,
+    tarifa REAL NOT NULL DEFAULT 0,
     distancia_m REAL NOT NULL,
     duracion_s INTEGER NOT NULL,
     grabada_en INTEGER NOT NULL,
@@ -18,13 +19,32 @@ CREATE TABLE PuntoGuardado (
     PRIMARY KEY (ruta_id, orden)
 );
 
+-- Preferencias simples de la app (por ejemplo el tema).
+CREATE TABLE Preferencia (
+    clave TEXT NOT NULL PRIMARY KEY,
+    valor TEXT NOT NULL
+);
+
+-- Puntos de la grabación en curso. Permite recuperar el borrador si Android
+-- mata el proceso antes de guardar la ruta.
+CREATE TABLE BorradorPunto (
+    orden INTEGER NOT NULL PRIMARY KEY,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    tiempo_ms INTEGER NOT NULL,
+    precision_m REAL
+);
+
 insertarRuta:
-INSERT INTO RutaGuardada(id, nombre, tipo, distancia_m, duracion_s, grabada_en)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO RutaGuardada(id, nombre, tipo, tarifa, distancia_m, duracion_s, grabada_en)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 insertarPunto:
 INSERT INTO PuntoGuardado(ruta_id, orden, lat, lon, tiempo_ms, precision_m)
 VALUES (?, ?, ?, ?, ?, ?);
+
+eliminarPuntos:
+DELETE FROM PuntoGuardado WHERE ruta_id = ?;
 
 listarRutas:
 SELECT * FROM RutaGuardada ORDER BY grabada_en DESC;
@@ -34,3 +54,19 @@ SELECT * FROM PuntoGuardado WHERE ruta_id = ? ORDER BY orden;
 
 eliminarRuta:
 DELETE FROM RutaGuardada WHERE id = ?;
+
+leerPreferencia:
+SELECT valor FROM Preferencia WHERE clave = ?;
+
+guardarPreferencia:
+INSERT OR REPLACE INTO Preferencia(clave, valor) VALUES (?, ?);
+
+insertarBorradorPunto:
+INSERT OR REPLACE INTO BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)
+VALUES (?, ?, ?, ?, ?);
+
+listarBorrador:
+SELECT * FROM BorradorPunto ORDER BY orden;
+
+eliminarBorrador:
+DELETE FROM BorradorPunto;

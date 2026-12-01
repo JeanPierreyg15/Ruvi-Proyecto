@@ -1,81 +1,125 @@
 package com.jeanpierre.ruvi
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.dp
-import com.jeanpierre.ruvi.domain.Grabador
-import com.jeanpierre.ruvi.domain.PuntoGps
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.jeanpierre.ruvi.data.AjustesRepository
 import com.jeanpierre.ruvi.data.RutaRepository
+import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.Tema
+import com.jeanpierre.ruvi.ui.DetalleRuta
+import com.jeanpierre.ruvi.ui.FormularioRuta
+import com.jeanpierre.ruvi.ui.Navegador
+import com.jeanpierre.ruvi.ui.Pantalla
+import com.jeanpierre.ruvi.ui.PantallaAjustes
+import com.jeanpierre.ruvi.ui.PantallaGrabar
+import com.jeanpierre.ruvi.ui.PantallaMisAportes
+import com.jeanpierre.ruvi.ui.PantallaPrincipal
 
 @Composable
-fun App(grabador: Grabador,
-        repositorio: RutaRepository,
-        onIniciar: () -> Unit,
-        onDetener: () -> Unit) {
-    MaterialTheme {
+fun App(
+    grabador: Grabador,
+    repositorio: RutaRepository,
+    ajustes: AjustesRepository,
+    navegador: Navegador,
+    onIniciar: () -> Unit,
+    onDetener: () -> Unit,
+    onAbrirAjustesBateria: () -> Unit
+) {
+    var tema by remember { mutableStateOf(ajustes.leerTema()) }
+    val oscuro = when (tema) {
+        Tema.SISTEMA -> isSystemInDarkTheme()
+        Tema.CLARO -> false
+        Tema.OSCURO -> true
+    }
+
+    MaterialTheme(colorScheme = if (oscuro) darkColorScheme() else lightColorScheme()) {
         var rutas by remember { mutableStateOf(repositorio.listar()) }
-        LaunchedEffect(grabador.grabando) { rutas = repositorio.listar() }
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Ruvi", style = MaterialTheme.typography.headlineMedium)
-            Text("Puntos: ${grabador.puntos.size}")
-            Text("Distancia: ${grabador.distanciaM().toInt()} m")
 
-            Button(onClick = {
-                if (grabador.grabando) onDetener() else onIniciar()
-            }) {
-                Text(if (grabador.grabando) "Detener" else "Iniciar grabación")
-            }
+        val pendiente = grabador.pendiente
+        if (pendiente != null) {
+            FormularioRuta(
+                ruta = pendiente,
+                onGuardar = { nombre, tipo, tarifa ->
+                    repositorio.guardar(
+                        pendiente,
+                        nombre,
+                        tipo,
+                        tarifa,
+                        pendiente.puntos.firstOrNull()?.tiempoMs ?: 0L
+                    )
+                    grabador.limpiarBorrador()
+                    grabador.pendiente = null
+                    rutas = repositorio.listar()
+                },
+                onDescartar = {
+                    grabador.descartar()
+                    rutas = repositorio.listar()
+                }
+            )
+        }
 
-            Canvas(modifier = Modifier.fillMaxWidth().height(300.dp)) {
-                val pts = grabador.puntos.toList()
-                if (pts.size < 2) return@Canvas
+        when (val pantalla = navegador.actual) {
+            is Pantalla.Principal -> PantallaPrincipal(
+                rutas = rutas,
+                oscuro = oscuro,
+                cargarPuntos = { id -> repositorio.puntos(id) },
+                onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                onGrabar = { navegador.ir(Pantalla.Grabar) },
+                onAportes = { navegador.ir(Pantalla.MisAportes) },
+                onAjustes = { navegador.ir(Pantalla.Ajustes) }
+            )
 
-                val minLat = pts.minOf { it.lat }
-                val maxLat = pts.maxOf { it.lat }
-                val minLon = pts.minOf { it.lon }
-                val maxLon = pts.maxOf { it.lon }
-                val rangoLat = (maxLat - minLat).coerceAtLeast(1e-6)
-                val rangoLon = (maxLon - minLon).coerceAtLeast(1e-6)
-                val margen = 24f
+            is Pantalla.Grabar -> PantallaGrabar(
+                grabador = grabador,
+                oscuro = oscuro,
+                onIniciar = onIniciar,
+                onDetener = onDetener,
+                onVolver = { navegador.atras() }
+            )
 
-                fun punto(p: PuntoGps): Offset {
-                    val x = ((p.lon - minLon) / rangoLon).toFloat()
-                    val y = 1f - ((p.lat - minLat) / rangoLat).toFloat()
-                    return Offset(
-                        margen + x * (size.width - 2 * margen),
-                        margen + y * (size.height - 2 * margen)
+            is Pantalla.MisAportes -> PantallaMisAportes(
+                rutas = rutas,
+                onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                onVolver = { navegador.atras() }
+            )
+
+            is Pantalla.Detalle -> {
+                val resumen = rutas.firstOrNull { it.id == pantalla.id }
+                if (resumen == null) {
+                    LaunchedEffect(pantalla.id) { navegador.atras() }
+                } else {
+                    val puntos = remember(resumen.id) { repositorio.puntos(resumen.id) }
+                    DetalleRuta(
+                        ruta = resumen,
+                        puntos = puntos,
+                        oscuro = oscuro,
+                        onVolver = { navegador.atras() },
+                        onEliminar = {
+                            repositorio.eliminar(resumen.id)
+                            rutas = repositorio.listar()
+                            navegador.atras()
+                        }
                     )
                 }
+            }
 
-                val path = Path()
-                pts.forEachIndexed { i, p ->
-                    val o = punto(p)
-                    if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
-                }
-                drawPath(path, Color(0xFF6650A4), style = Stroke(width = 8f))
-                pts.forEach { drawCircle(Color(0xFFD0BCFF), 10f, punto(it)) }
-            }
-            Text("Mis aportes (${rutas.size})", style = MaterialTheme.typography.titleMedium)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rutas) { r ->
-                    Text("${r.nombre} · ${r.distanciaM.toInt()} m · ${r.duracionS}s · ${r.estadoSync}")
-                }
-            }
+            is Pantalla.Ajustes -> PantallaAjustes(
+                tema = tema,
+                onCambiarTema = { nuevo ->
+                    tema = nuevo
+                    ajustes.guardarTema(nuevo)
+                },
+                onAbrirAjustesBateria = onAbrirAjustesBateria,
+                onVolver = { navegador.atras() }
+            )
         }
     }
 }
