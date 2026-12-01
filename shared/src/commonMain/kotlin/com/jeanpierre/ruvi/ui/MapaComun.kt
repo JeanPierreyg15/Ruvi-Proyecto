@@ -1,18 +1,26 @@
 package com.jeanpierre.ruvi.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import org.maplibre.compose.interaction.MapInteractions
+import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.BoundingBox
+import ruvi.shared.generated.resources.Res
 
-internal fun urlEstilo(oscuro: Boolean, tresD: Boolean = false): String {
-    val estilo = when {
-        tresD -> "liberty"
-        oscuro -> "dark"
-        else -> "positron"
-    }
-    return "https://tiles.openfreemap.org/styles/$estilo"
+private val FondoMapaOscuro = BaseStyle.Json(
+    """{"version":8,"sources":{},"layers":[{"id":"fondo","type":"background","paint":{"background-color":"#0C0C0C"}}]}"""
+)
+
+@Composable
+internal fun estiloMapa(oscuro: Boolean, tresD: Boolean = false): BaseStyle {
+    if (tresD) return BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty")
+    if (!oscuro) return BaseStyle.Uri("https://tiles.openfreemap.org/styles/positron")
+    return produceState<BaseStyle>(FondoMapaOscuro) {
+        value = BaseStyle.Json(Res.readBytes("files/mapas/ruvi-oscuro.json").decodeToString())
+    }.value
 }
 
 internal val InteraccionesMapa2D = MapInteractions {

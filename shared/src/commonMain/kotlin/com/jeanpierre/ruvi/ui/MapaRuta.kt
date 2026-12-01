@@ -30,7 +30,6 @@ import org.maplibre.compose.overlay.MapOverlay
 import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
-import org.maplibre.compose.style.BaseStyle
 import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Position
@@ -59,7 +58,7 @@ fun MapaRuta(
     var tresD by remember { mutableStateOf(false) }
     val colorTraza = MaterialTheme.colorScheme.primary
     val estado = rememberMapState(
-        baseStyle = BaseStyle.Uri(urlEstilo(oscuro, tresD)),
+        baseStyle = estiloMapa(oscuro, tresD),
         initialCameraPosition = CameraPosition(center = centro, zoom = 14.0)
     ) {
         val fuente = rememberGeoJsonSource(GeoJsonData.Features(linea))

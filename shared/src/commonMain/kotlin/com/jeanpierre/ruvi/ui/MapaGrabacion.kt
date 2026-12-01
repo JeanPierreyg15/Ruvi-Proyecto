@@ -18,7 +18,6 @@ import org.maplibre.compose.overlay.MapOverlay
 import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
-import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
@@ -43,7 +42,7 @@ fun MapaGrabacion(
 
     val colorTraza = MaterialTheme.colorScheme.primary
     val estado = rememberMapState(
-        baseStyle = BaseStyle.Uri(urlEstilo(oscuro)),
+        baseStyle = estiloMapa(oscuro),
         initialCameraPosition = CameraPosition(center = centro, zoom = 15.0)
     ) {
         if (linea != null) {
