@@ -1,16 +1,19 @@
 package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.PuntoGps
 
 @Composable
 fun RutaCanvas(puntos: List<PuntoGps>, modifier: Modifier = Modifier) {
+    val colorTraza = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier) {
         if (puntos.size < 2) return@Canvas
 
@@ -36,8 +39,7 @@ fun RutaCanvas(puntos: List<PuntoGps>, modifier: Modifier = Modifier) {
             val o = punto(p)
             if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
         }
-        drawPath(path, Color(0xFF6650A4), style = Stroke(width = 8f))
-        puntos.forEach { drawCircle(Color(0xFFD0BCFF), 10f, punto(it)) }
+        drawPath(path, colorTraza, style = Stroke(width = 6.dp.toPx()))
         // inicio en verde, fin en rojo
         drawCircle(Color(0xFF2E7D32), 16f, punto(puntos.first()))
         drawCircle(Color(0xFFC62828), 16f, punto(puntos.last()))

@@ -10,6 +10,7 @@ import com.jeanpierre.ruvi.domain.PuntoGps
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
@@ -19,6 +20,7 @@ import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.LineString
+import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
 /** Mapa de la pantalla de grabación: dibuja la traza y sigue la posición. */
@@ -57,6 +59,18 @@ fun MapaGrabacion(
                 source = fuente,
                 color = const(colorTraza),
                 width = const(8.dp)
+            )
+        }
+        if (grabando && ultimo != null) {
+            val posicion = remember(ultimo) { Point(Position(longitude = ultimo.lon, latitude = ultimo.lat)) }
+            val fuente = rememberGeoJsonSource(GeoJsonData.Features(posicion))
+            CircleLayer(
+                id = "ultima-posicion",
+                source = fuente,
+                radius = const(7.dp),
+                color = const(colorTraza),
+                strokeColor = const(colorBorde(oscuro)),
+                strokeWidth = const(3.dp)
             )
         }
     }

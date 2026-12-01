@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.jeanpierre.ruvi.data.AjustesRepository
 import com.jeanpierre.ruvi.data.RutaRepository
@@ -20,6 +21,7 @@ import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
 import com.jeanpierre.ruvi.ui.tema.TemaRuvi
+import kotlin.time.Clock
 
 @Composable
 fun App(
@@ -36,6 +38,19 @@ fun App(
         Tema.SISTEMA -> isSystemInDarkTheme()
         Tema.CLARO -> false
         Tema.OSCURO -> true
+    }
+
+    // El cronómetro de la interfaz sigue corriendo al salir de la pantalla Grabar.
+    var inicioGrabacionMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(grabador.grabando) {
+        if (grabador.grabando) {
+            if (inicioGrabacionMs == null) {
+                inicioGrabacionMs = grabador.puntos.firstOrNull()?.tiempoMs
+                    ?: Clock.System.now().toEpochMilliseconds()
+            }
+        } else {
+            inicioGrabacionMs = null
+        }
     }
 
     TemaRuvi(oscuro) {
@@ -78,6 +93,7 @@ fun App(
             is Pantalla.Grabar -> PantallaGrabar(
                 grabador = grabador,
                 oscuro = oscuro,
+                inicioGrabacionMs = inicioGrabacionMs,
                 onIniciar = onIniciar,
                 onDetener = onDetener,
                 onVolver = { navegador.atras() }
