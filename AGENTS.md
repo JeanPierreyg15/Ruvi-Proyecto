@@ -195,7 +195,9 @@ Revisión manual pendiente en el emulador:
 
 **B2. Refactor del modelo local (implementado).** `Linea`, `Traza` y `Voto` usan UUID generados en el cliente; trazas y votos conservan su estado de sincronización. Al guardar se puede buscar y filtrar líneas locales o crear una nueva. Si los dos extremos están a menos de 150 m de una misma traza local, se preselecciona esa línea y se muestran ambos recorridos a la misma escala. Los nombres parecidos del mismo tipo generan un aviso, no bloquean. La quinta migración agrega `sentido` a `trazas` y a la RPC de Supabase; usuarios autenticados pueden aportar trazas a líneas ajenas con su propio `usuario_id`, pero solo el creador edita una línea.
 
-**Reinstalación B2:** si el emulador todavía tiene una versión anterior a B2, desinstálala antes de instalar B2 o posterior. No hay migración SQLite desde el esquema anterior: se borrarán los datos locales. Si ya tienes B2, instala B3 encima. **Deuda conocida:** sin conexión solo se ofrecen líneas de la base local; se aceptan posibles duplicados hasta que haya sincronización y un modo de conciliarlos.
+**Reinstalación B2:** si el emulador todavía tiene una versión anterior a B2, desinstálala antes de instalar B2 o posterior. No hay migración SQLite desde el esquema anterior: se borrarán los datos locales. Si ya tienes B2, puedes instalar las versiones posteriores encima.
+
+**Deuda conocida:** las líneas duplicadas creadas desde la pestaña «Nueva» del formulario no se fusionan automáticamente. La conciliación queda para la Fase C.
 
 **B3. Autenticación por correo (implementada en Android).** Pantallas de inicio de sesión y registro con validación, manejo de confirmación por correo, acceso diferido y cierre de sesión. Las pantallas locales no requieren cuenta. No hay Google ni intercambio de datos de rutas en esta fase.
 
