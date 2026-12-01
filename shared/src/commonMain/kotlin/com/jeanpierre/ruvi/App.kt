@@ -127,7 +127,7 @@ fun App(
                 nombreSugerido = nombreSugerido,
                 oscuro = oscuro,
                 onGuardar = { destino, sentido ->
-                    repositorio.guardar(pendiente, destino, sentido)
+                    repositorio.guardar(pendiente, destino, sentido, cuentaLocal)
                     onRevisarSincronizacion()
                     grabador.pendiente = null
                 },

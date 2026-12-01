@@ -90,7 +90,8 @@ internal class SincronizacionRepositorySupabase(
             ?: return@transactionWithResult false
         val dueno = actual.usuario_id
         when {
-            dueno == null && actual.estado_sync == "pendiente" -> q.eliminarTraza(id)
+            dueno != null && dueno != usuario -> return@transactionWithResult false
+            actual.puede_estar_en_nube == 0L && actual.estado_sync == "pendiente" -> q.eliminarTraza(id)
             dueno != null && dueno == usuario -> q.encolarBorrado(id)
             else -> return@transactionWithResult false
         }

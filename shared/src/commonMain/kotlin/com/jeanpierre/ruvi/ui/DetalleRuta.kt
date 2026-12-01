@@ -97,6 +97,9 @@ fun DetalleRuta(
                 Text(fechaRuta(traza.grabadaEn), color = colores.onSurfaceVariant)
                 Text(estadoVisible(ruta), color = colores.onSurfaceVariant)
             }
+            if (traza.estadoSync == "error") {
+                ruta.ultimoError?.let { Text(it, color = colores.error) }
+            }
             if (!ruta.borradoPendiente) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
                     if (puedeSubir) {
@@ -130,7 +133,7 @@ fun DetalleRuta(
             title = { Text("¿Eliminar este recorrido?") },
             text = {
                 Text(
-                    if (ruta.usuarioId == null) "Se borrará el recorrido de «$nombre» de este teléfono. La línea seguirá disponible."
+                    if (!ruta.puedeEstarEnNube) "Se borrará el recorrido de «$nombre» de este teléfono. La línea seguirá disponible."
                     else "Se borrará el recorrido de «$nombre» de este teléfono y de la nube. Si no hay conexión, el borrado quedará pendiente. La línea seguirá disponible."
                 )
             },

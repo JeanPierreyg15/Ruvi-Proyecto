@@ -5,6 +5,7 @@ CREATE TABLE SincronizacionTraza (
     intentos INTEGER NOT NULL DEFAULT 0,
     proximo_intento_ms INTEGER NOT NULL DEFAULT 0,
     ultimo_error TEXT,
+    puede_estar_en_nube INTEGER NOT NULL DEFAULT 0 CHECK (puede_estar_en_nube IN (0, 1)),
     borrar INTEGER NOT NULL DEFAULT 0 CHECK (borrar IN (0, 1))
 );
 
@@ -13,5 +14,6 @@ SELECT Traza.id, SincronizacionTraza.usuario_id,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
        coalesce(SincronizacionTraza.intentos, 0) AS intentos,
        coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
+       coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
 FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = SincronizacionTraza.traza_id;

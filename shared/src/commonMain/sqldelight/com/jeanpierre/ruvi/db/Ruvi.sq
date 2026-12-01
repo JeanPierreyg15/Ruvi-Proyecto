@@ -24,6 +24,7 @@ CREATE TABLE SincronizacionTraza (
     intentos INTEGER NOT NULL DEFAULT 0,
     proximo_intento_ms INTEGER NOT NULL DEFAULT 0,
     ultimo_error TEXT,
+    puede_estar_en_nube INTEGER NOT NULL DEFAULT 0 CHECK (puede_estar_en_nube IN (0, 1)),
     borrar INTEGER NOT NULL DEFAULT 0 CHECK (borrar IN (0, 1))
 );
 
@@ -32,6 +33,7 @@ SELECT Traza.id, SincronizacionTraza.usuario_id,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
        coalesce(SincronizacionTraza.intentos, 0) AS intentos,
        coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
+       coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
 FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = SincronizacionTraza.traza_id;
 
@@ -90,8 +92,10 @@ SELECT * FROM Linea WHERE id = ?;
 
 listarTrazas:
 SELECT Traza.id, Traza.linea_id, Traza.distancia_m, Traza.duracion_s, Traza.grabada_en,
-       Traza.sentido, Linea.nombre, Linea.tipo, Linea.tarifa, SincronizacionTraza.usuario_id,
+       Traza.sentido, Linea.nombre, Linea.tipo, Linea.tarifa,
+       SincronizacionTraza.usuario_id, SincronizacionTraza.ultimo_error,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
+       coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
 FROM Traza JOIN Linea ON Linea.id = Traza.linea_id
 LEFT JOIN SincronizacionTraza ON SincronizacionTraza.traza_id = Traza.id
@@ -126,7 +130,7 @@ INSERT OR IGNORE INTO SincronizacionTraza(traza_id, usuario_id, estado_sync)
 VALUES (?, ?, 'pendiente');
 
 tomarSincronizacion:
-UPDATE SincronizacionTraza SET estado_sync = 'subiendo', intentos = intentos + 1
+UPDATE SincronizacionTraza SET estado_sync = 'subiendo', intentos = intentos + 1, puede_estar_en_nube = 1
 WHERE traza_id = ?;
 
 finalizarSincronizacion:

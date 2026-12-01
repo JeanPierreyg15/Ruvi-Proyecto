@@ -14,6 +14,7 @@ import com.jeanpierre.ruvi.util.simplificarRuta
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
@@ -21,14 +22,16 @@ data class RutaResumen(
     val linea: Linea,
     val traza: Traza,
     val usuarioId: String?,
-    val borradoPendiente: Boolean
+    val borradoPendiente: Boolean,
+    val puedeEstarEnNube: Boolean,
+    val ultimoError: String?
 ) {
     fun puedeEliminar(cuenta: String?): Boolean =
         !borradoPendiente && if (usuarioId == null) traza.estadoSync == "pendiente" else usuarioId == cuenta
 }
 
 class RutaRepository(private val db: RuviDatabase) {
-    fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?) {
+    fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?, usuarioId: String? = null) {
         // La simplificación conserva los dos extremos y sus tiempos.
         val puntos = simplificarRuta(ruta.puntos)
         require(puntos.size >= 2) { "Una traza necesita por lo menos dos puntos." }
@@ -49,6 +52,7 @@ class RutaRepository(private val db: RuviDatabase) {
                 }
             }
             q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave)
+            if (usuarioId != null) q.iniciarSincronizacion(ruta.id, usuarioId)
             puntos.forEachIndexed { indice, punto ->
                 q.insertarPunto(
                     ruta.id, indice.toLong(), punto.lat, punto.lon, punto.tiempoMs, punto.precisionM?.toDouble()
@@ -68,7 +72,9 @@ class RutaRepository(private val db: RuviDatabase) {
                     it.estado_sync, Sentido.desde(it.sentido)
                 ),
                 usuarioId = it.usuario_id,
-                borradoPendiente = it.borrar != 0L
+                borradoPendiente = it.borrar != 0L,
+                puedeEstarEnNube = it.puede_estar_en_nube != 0L,
+                ultimoError = it.ultimo_error
             )
         }
 
@@ -78,7 +84,7 @@ class RutaRepository(private val db: RuviDatabase) {
         consulta.addListener(observador)
         trySend(Unit)
         awaitClose { consulta.removeListener(observador) }
-    }.conflate().map { listar() }
+    }.conflate().map { listar() }.distinctUntilChanged()
 
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }

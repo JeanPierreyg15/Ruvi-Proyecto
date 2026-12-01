@@ -1,4 +1,4 @@
-# Esquema de Ruvi en Supabase (B1)
+# Esquema de Ruvi en Supabase
 
 El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dashboard; no necesitas pegar claves en el SQL Editor ni instalar la CLI.
 
@@ -14,7 +14,8 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 2 | [`20261201000200_tablas_y_rls.sql`](migrations/20261201000200_tablas_y_rls.sql) | `perfiles`, `lineas`, `trazas`, `votos`, índices y políticas de acceso. |
    | 3 | [`20261201000300_perfil_al_registrarse.sql`](migrations/20261201000300_perfil_al_registrarse.sql) | Perfil automático para cada alta en Auth y perfiles para las cuentas anteriores. |
    | 4 | [`20261201000400_trazas_en_recuadro.sql`](migrations/20261201000400_trazas_en_recuadro.sql) | RPC `trazas_en_recuadro`, con geometría en GeoJSON. |
-   | 5 | [`20261201000500_sentido_de_traza.sql`](migrations/20261201000500_sentido_de_traza.sql) | Sentido opcional en trazas y en el resultado de la RPC. Si ya aplicaste B1, ejecuta solo este archivo nuevo. |
+   | 5 | [`20261201000500_sentido_de_traza.sql`](migrations/20261201000500_sentido_de_traza.sql) | Sentido opcional en trazas y en el resultado de la RPC. |
+   | 6 | [`20261201000600_sincronizar_trazas.sql`](migrations/20261201000600_sincronizar_trazas.sql) | RPC `subir_traza` y `borrar_traza`, más el registro de borrados. Si ya aplicaste hasta la 5, ejecuta solo la 6 para B4a. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
@@ -98,4 +99,11 @@ rollback;
 
 ## Configuración de la app
 
-`local.properties.example` muestra `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` vacías. Pon los valores reales solo en el `local.properties` ignorado por Git. La **publishable key** identifica al cliente público; las políticas de la base controlan el acceso. La clave secreta nunca va en Android. En esta fase la app no realiza solicitudes a Supabase.
+`local.properties.example` muestra `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` vacías. Pon los valores reales solo en el `local.properties` ignorado por Git. La **publishable key** identifica al cliente público; las políticas de la base controlan el acceso. La clave secreta nunca va en Android.
+
+## Comprobar B4a
+
+1. Instala el APK encima de B3. Como invitado, graba y guarda una ruta con un nombre de prueba. En **Mis rutas** debe aparecer **Solo en este teléfono**, y aún no habrá filas para esa ruta en Supabase.
+2. En **Ajustes → Cuenta**, inicia sesión con conexión. La ruta debe pasar a **Subida** (el estado **Subiendo…** puede ser breve). En **Table Editor → lineas** debe aparecer una fila con el nombre, tipo, tarifa y `creado_por` de la cuenta. En **trazas** debe aparecer una fila con `linea_id` igual al UUID de la línea, `usuario_id` igual al UUID de la cuenta, `geom` como `LineString` de SRID 4326, `distancia_m`, `duracion_s` y el sentido elegido. `grabada_en` se genera en el servidor al crear la fila. La subida no incluye tiempos ni precisión de cada punto.
+3. Con la misma sesión, activa modo avión y apaga el Wi‑Fi. Guarda otro recorrido de esa línea: debe quedar local y subirse al recuperar conexión. En Supabase habrá dos trazas y una sola línea, aunque una solicitud se reintente.
+4. Vuelve a activar modo avión con Wi‑Fi apagado. Abre una traza subida y confirma **Eliminar recorrido**. Debe salir del mapa local y figurar como **Borrado pendiente** en **Mis rutas**. Mientras no haya conexión, su fila sigue en `trazas`. Al reconectar con la misma cuenta, desaparece de ambos sitios; `lineas` conserva la línea y `trazas_borradas` registra el par `usuario_id`/`traza_id` que impide que una subida atrasada la recree. Comprueba que el otro recorrido sigue disponible. Con otra cuenta, Ruvi no ofrece borrar el recorrido de la primera.

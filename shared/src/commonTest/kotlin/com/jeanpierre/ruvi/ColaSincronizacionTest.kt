@@ -1,0 +1,233 @@
+package com.jeanpierre.ruvi
+
+import app.cash.sqldelight.db.SqlDriver
+import com.jeanpierre.ruvi.data.RutaRepository
+import com.jeanpierre.ruvi.data.SincronizacionRepositorySupabase
+import com.jeanpierre.ruvi.db.RuviDatabase
+import com.jeanpierre.ruvi.domain.AuthRepository
+import com.jeanpierre.ruvi.domain.Conectividad
+import com.jeanpierre.ruvi.domain.DestinoTraza
+import com.jeanpierre.ruvi.domain.EstadoSesion
+import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.Ruta
+import com.jeanpierre.ruvi.domain.Sentido
+import com.jeanpierre.ruvi.domain.SincronizadorRutas
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalCoroutinesApi::class)
+abstract class ColaSincronizacionTest {
+    protected abstract fun crearDriver(): SqlDriver
+
+    @Test
+    fun migrarDesdeB3ConservaLosPuntosYEncolaLaTraza() = conBase { driver, db ->
+        driver.execute(null, "DROP VIEW ColaTrazas", 0)
+        driver.execute(null, "DROP TABLE SincronizacionTraza", 0)
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas)
+        RuviDatabase.Schema.migrate(driver, 1, RuviDatabase.Schema.version)
+        val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
+
+        assertEquals(id, repo.pendientes("primera-cuenta").single().id)
+        assertEquals(2, rutas.puntos(id).size)
+        assertTrue(repo.solicitarBorrado(id, null))
+        assertTrue(repo.pendientes("primera-cuenta").isEmpty())
+        assertTrue(rutas.puntos(id).isEmpty())
+        assertEquals(1, rutas.listarLineas().size)
+    }
+
+    @Test
+    fun reintentaConElMismoUuidSiSePierdeLaRespuesta() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas)
+        val solicitudes = mutableListOf<JsonObject>()
+        val estados = mutableListOf<String>()
+        backgroundScope.launch { rutas.rutas.collect { estados += it.single().traza.estadoSync } }
+        val repo = SincronizacionRepositorySupabase(db) { funcion, datos ->
+            assertEquals("subir_traza", funcion)
+            solicitudes += datos
+            runCurrent()
+            if (solicitudes.size == 1) error("El servidor guardó, pero no llegó la respuesta")
+        }
+        runCurrent()
+        val trabajo = repo.pendientes("dueña").single()
+        repo.procesar(trabajo, "dueña")
+        runCurrent()
+        assertEquals(1L, repo.pendientes("dueña").single().intentos)
+        assertTrue(repo.pendientes("otra").isEmpty())
+        repo.reintentar(id, "otra")
+        assertEquals(1L, repo.pendientes("dueña").single().intentos)
+        repo.reintentar(id, "dueña")
+        runCurrent()
+        repo.procesar(repo.pendientes("dueña").single(), "dueña")
+        runCurrent()
+        repo.procesar(trabajo, "dueña")
+
+        assertEquals(2, solicitudes.size)
+        assertEquals(solicitudes[0], solicitudes[1])
+        assertEquals(id, solicitudes[0].getValue("p_traza_id").jsonPrimitive.content)
+        assertEquals(rutas.listarLineas().single().id, solicitudes[0].getValue("p_linea_id").jsonPrimitive.content)
+        assertEquals(listOf("pendiente", "subiendo", "error", "pendiente", "subiendo", "sincronizado"), estados)
+        assertTrue(repo.pendientes("dueña").isEmpty())
+    }
+
+    @Test
+    fun esperaSesionYRedAplicaDemoraExponencialYSeDetiene() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas)
+        val reloj = object : Clock {
+            override fun now() = Instant.fromEpochMilliseconds(currentTime)
+        }
+        val intentos = mutableListOf<Long>()
+        val repo = SincronizacionRepositorySupabase(db, reloj) { _, _ ->
+            intentos += currentTime
+            error("Sin respuesta")
+        }
+        val auth = AuthDePrueba()
+        val conexion = RedDePrueba()
+        val sincronizador = SincronizadorRutas(repo, auth, conexion, backgroundScope, reloj)
+        conexion.conectada.value = true
+        runCurrent()
+        assertTrue(intentos.isEmpty())
+        conexion.conectada.value = false
+        auth.sesion.value = EstadoSesion.Autenticada(null, "dueña")
+        runCurrent()
+        assertTrue(intentos.isEmpty())
+
+        conexion.conectada.value = true
+        runCurrent()
+        assertEquals(listOf(0L), intentos)
+        assertEquals(2_000L, repo.pendientes("dueña").single().proximoIntentoMs)
+        sincronizador.solicitarRevision()
+        advanceTimeBy(14_000)
+        runCurrent()
+        assertEquals(listOf(0L, 2_000L, 6_000L, 14_000L), intentos)
+        assertEquals(4L, repo.pendientes("dueña").single().intentos)
+        assertEquals("error", rutas.listar().single().traza.estadoSync)
+        assertNotNull(rutas.listar().single().ultimoError)
+
+        sincronizador.solicitarRevision()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(4, intentos.size)
+        repo.reintentar(id, "dueña")
+        sincronizador.solicitarRevision()
+        runCurrent()
+        assertEquals(5, intentos.size)
+        assertEquals(1L, repo.pendientes("dueña").single().intentos)
+    }
+
+    @Test
+    fun recuperaUnaPeticionInterrumpidaSinCambiarDeCuenta() = conBase { _, db ->
+        val id = guardarRuta(RutaRepository(db))
+        db.ruviQueries.iniciarSincronizacion(id, "dueña")
+        db.ruviQueries.tomarSincronizacion(id)
+        val repo = SincronizacionRepositorySupabase(db) { _, _ -> }
+        assertTrue(repo.pendientes("dueña").isEmpty())
+        repo.recuperarInterrumpidos()
+        assertEquals(1L, repo.pendientes("dueña").single().intentos)
+        assertTrue(repo.pendientes("otra").isEmpty())
+        assertEquals("error", RutaRepository(db).listar().single().traza.estadoSync)
+    }
+
+    @Test
+    fun unaRutaGuardadaConCuentaSinInternetSoloLePerteneceAEsaCuenta() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas, "dueña")
+        val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
+        assertTrue(repo.pendientes("otra").isEmpty())
+        assertFalse(repo.solicitarBorrado(id, "otra"))
+        assertFalse(repo.solicitarBorrado(id, null))
+        assertTrue(repo.solicitarBorrado(id, "dueña"))
+        assertTrue(repo.pendientes("dueña").isEmpty())
+        assertTrue(rutas.listar().isEmpty())
+    }
+
+    @Test
+    fun conservaElBorradoSinRedYUnaSubidaEnCursoNoLoSobrescribe() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas)
+        val remotas = mutableSetOf<String>()
+        val repo = SincronizacionRepositorySupabase(db) { _, datos ->
+            remotas += datos.getValue("p_traza_id").jsonPrimitive.content
+            assertFalse(rutas.listar().single().borradoPendiente)
+            val duranteSubida = SincronizacionRepositorySupabase(db) { _, _ -> }
+            assertFalse(duranteSubida.solicitarBorrado(id, "otra"))
+            assertTrue(duranteSubida.solicitarBorrado(id, "dueña"))
+        }
+        repo.procesar(repo.pendientes("dueña").single(), "dueña")
+        assertEquals(setOf(id), remotas)
+        assertTrue(rutas.listar().single().borradoPendiente)
+        assertTrue(rutas.trazasParaSugerencia().isEmpty())
+
+        val reabierto = SincronizacionRepositorySupabase(db) { funcion, datos ->
+            assertEquals("borrar_traza", funcion)
+            assertEquals("dueña", datos.getValue("p_usuario_id").jsonPrimitive.content)
+            remotas.remove(datos.getValue("p_traza_id").jsonPrimitive.content)
+        }
+        assertTrue(reabierto.pendientes("dueña").single().borrar)
+        assertFalse(reabierto.solicitarBorrado(id, null))
+        val auth = AuthDePrueba()
+        val conexion = RedDePrueba()
+        SincronizadorRutas(reabierto, auth, conexion, backgroundScope)
+        auth.sesion.value = EstadoSesion.Autenticada(null, "otra")
+        conexion.conectada.value = true
+        runCurrent()
+        assertEquals(setOf(id), remotas)
+        conexion.conectada.value = false
+        auth.sesion.value = EstadoSesion.Autenticada(null, "dueña")
+        runCurrent()
+        assertEquals(setOf(id), remotas)
+
+        conexion.conectada.value = true
+        runCurrent()
+        assertTrue(remotas.isEmpty())
+        assertTrue(rutas.listar().isEmpty())
+        assertTrue(rutas.puntos(id).isEmpty())
+        assertEquals(1, rutas.listarLineas().size)
+    }
+
+    private fun conBase(prueba: suspend TestScope.(SqlDriver, RuviDatabase) -> Unit) = runTest {
+        val driver = crearDriver()
+        try {
+            RuviDatabase.Schema.create(driver)
+            prueba(driver, RuviDatabase(driver))
+        } finally {
+            driver.close()
+        }
+    }
+
+    private fun guardarRuta(rutas: RutaRepository, usuario: String? = null): String {
+        val id = Uuid.random().toString()
+        val puntos = listOf(PuntoGps(-14.067, -75.72, 1_000, 3f), PuntoGps(-14.068, -75.721, 11_000, 4f))
+        rutas.guardar(Ruta(id, puntos, 10.0, 10), DestinoTraza.Nueva("Combi 5", "combi", 1.50), Sentido.IDA, usuario)
+        return id
+    }
+
+    private class AuthDePrueba : AuthRepository {
+        override val sesion = MutableStateFlow<EstadoSesion>(EstadoSesion.Invitado)
+        override suspend fun registrarse(correo: String, contrasena: String) = error("No aplica")
+        override suspend fun iniciarSesion(correo: String, contrasena: String) = error("No aplica")
+        override suspend fun cerrarSesion() = error("No aplica")
+    }
+
+    private class RedDePrueba : Conectividad {
+        override val conectada = MutableStateFlow(false)
+    }
+}

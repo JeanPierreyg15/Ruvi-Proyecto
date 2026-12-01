@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Migraciones aplicadas al proyecto; acceso por correo implementado en Android; sincronización pendiente |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Acceso por correo probado; subida y borrado con cola en Android (B4a); descarga pendiente (B4b) |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -62,9 +62,11 @@ domain/
   AuthRepository.kt    contrato de autenticación y estado observable de sesión
 data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
-  RutaRepository.kt    guardar (simplifica y recalcula), listar, puntos, eliminar
+  RutaRepository.kt    guardar (simplifica y recalcula), observar rutas, consultar puntos
   VotoRepository.kt    guarda votos locales con UUID y estado pendiente; UI prevista en C2
   AuthRepositorySupabase.kt cliente de acceso por correo con persistencia de sesión
+  SincronizacionRepositorySupabase.kt cola SQLite, RPC de subida y borrado
+  GeometriaSubida.kt   Douglas-Peucker y tope de 2000 pares longitud/latitud
   AjustesRepository.kt leerTema, guardarTema
   BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
@@ -112,11 +114,12 @@ Flujo actual:
 5. El formulario permite usar una línea local existente o crear otra. El repositorio guarda la línea si corresponde, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis rutas se puede abrir directamente el detalle.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
-8. Leer el mapa, grabar y guardar son acciones de invitado. Desde el detalle, «Subir ruta» y «Votar vigencia» piden acceso si falta sesión; con sesión muestran un aviso hasta B4/C2. Ajustes → Cuenta muestra el correo y permite cerrar la sesión.
+8. Leer el mapa, grabar y guardar son acciones de invitado. Ajustes → Cuenta permite iniciar y cerrar sesión. Con sesión y conexión, Ruvi sube las trazas pendientes. Mis rutas muestra el estado y permite reintentar. Una traza se vincula a la cuenta con la que se guardó o, si se guardó como invitado, a la del primer intento de subida. Solo esa cuenta puede borrarla; si pudo llegar a la nube, el borrado se sincroniza por la misma cola. «Votar vigencia» sigue pendiente de C2.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
 - `Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido, estado_sync)` pertenece a una línea. El sentido es opcional y el valor por defecto es `ida`.
+- `SincronizacionTraza` guarda la cuenta, el estado efectivo, los intentos, el próximo intento, el último error y el borrado pendiente. La vista `ColaTrazas` conserva como pendientes las trazas de B3 que aún no tienen una fila de sincronización.
 - `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
 - `Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync)`, único por usuario y línea.
 - `Preferencia(clave, valor)` para el tema y otras preferencias simples
@@ -147,7 +150,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0–B2 están terminadas y las migraciones están aplicadas en el proyecto de Supabase. B3 está implementada; queda confirmar registro y persistencia en el emulador contra el proyecto antes de avanzar a B4.
+Las fases A y U están terminadas en Android. B0–B3 están terminadas y probadas; las migraciones hasta la 5 están aplicadas en Supabase. B4a está implementada: falta aplicar la migración 6 y probar el flujo con el proyecto alojado. B4b requiere confirmación del autor.
 
 ### Fase A: MVP local (completada)
 
@@ -196,7 +199,7 @@ Revisión manual pendiente en el emulador:
 
 **B3. Autenticación por correo (implementada en Android).** Pantallas de inicio de sesión y registro con validación, manejo de confirmación por correo, acceso diferido y cierre de sesión. Las pantallas locales no requieren cuenta. No hay Google ni intercambio de datos de rutas en esta fase.
 
-**Verificación de B3:** `:androidApp:assembleDebug` y `:shared:testAndroidHostTest` pasaron; **20 pruebas** en total, incluidas 4 de validación de acceso. Los cinco commits van de `8b6fc4b` (dependencias) a `f4fde40` (pruebas y documentación). Falta confirmar el flujo completo contra el proyecto de Supabase desde el emulador.
+**Verificación de B3:** `:androidApp:assembleDebug` y `:shared:testAndroidHostTest` pasaron; **20 pruebas** en total, incluidas 4 de validación de acceso. Los cinco commits van de `8b6fc4b` (dependencias) a `f4fde40` (pruebas y documentación). El autor confirmó el flujo completo contra su proyecto.
 
 Prueba manual de B3 (no requiere cambios de esquema):
 1. En modo invitado, abre el mapa y graba y guarda un recorrido. No debe aparecer el acceso automáticamente. Desde el detalle pulsa «Subir ruta» y comprueba el aviso de acceso. Sal con Atrás y revisa que el recorrido siga ahí.
@@ -204,10 +207,15 @@ Prueba manual de B3 (no requiere cambios de esquema):
 3. En Supabase, comprueba **Authentication → Users** y luego **Table Editor → perfiles**: el correo debe aparecer en Users y el UUID debe coincidir con `perfiles.id`. En el perfil no se copia el correo.
 4. En Ruvi, revisa el correo en **Ajustes → Cuenta**. Cierra completamente la app y vuelve a abrirla sin borrar sus datos; el correo debe seguir apareciendo. Después pulsa «Cerrar sesión» y repite el arranque: Cuenta debe mostrar el modo invitado y las rutas locales deben seguir disponibles.
 
-**B4. Sincronización.**
-- Cola de pendientes que se sube cuando hay conexión, con reintentos.
-- Descarga de rutas de otros usuarios por zona visible, con caché local para verlas sin internet.
-- Conflictos: gana el último en escribir (suficiente para el MVP).
+**B4a. Subida y borrado (implementados en Android).** SQLDelight migra con `1.sqm`: se puede instalar encima de B3 conservando rutas, preferencias y borradores. `SincronizadorRutas` revisa la cola al abrir, guardar, iniciar sesión y recuperar conexión validada. Tras el intento inicial hay hasta tres reintentos automáticos (2, 4 y 8 segundos); al agotarlos se puede pulsar **Reintentar** en Mis rutas. Si se interrumpe el proceso, la cola permanece en SQLite y se reanuda al volver a abrir con la misma cuenta y conexión.
+
+**Verificación de B4a:** compilación de Android y 28 pruebas de host aprobadas. Las ocho pruebas nuevas cubren migración, cola, cuenta propietaria, reintentos, idempotencia del cliente, borrado diferido y geometría. En PostGIS local se comprobó que ambas RPC se pueden reintentar, que otra cuenta no puede modificar ni borrar la traza y que una subida atrasada no la recrea.
+
+Para el proyecto de Supabase, ejecuta solo [`20261201000600_sincronizar_trazas.sql`](supabase/migrations/20261201000600_sincronizar_trazas.sql) en **SQL Editor**. La subida actualiza por UUID y gana la última escritura autorizada. El borrado conserva la línea y registra el UUID eliminado para impedir que una solicitud atrasada lo vuelva a publicar. Revisa los pasos de emulador y Table Editor en [`supabase/README.md`](supabase/README.md#comprobar-b4a).
+
+**Propuesta de segundo plano:** si se necesita sincronizar tras cerrar el proceso o reiniciar el teléfono, usar un trabajo único de Android WorkManager con requisito de red y la misma cola SQLite. Puede despertar el proceso, aunque Android decide cuándo ejecutarlo. La cola debe seguir siendo la fuente de los UUID, la cuenta y el límite de intentos. No se añadió WorkManager en B4a.
+
+**B4b. Descarga (pendiente de confirmación).** Descargar las rutas de otros usuarios por zona visible y almacenarlas en una caché local para consultarlas sin conexión.
 
 **B5. Fotos opcionales** de la línea con Supabase Storage.
 
