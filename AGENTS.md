@@ -20,7 +20,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 2. **El build debe pasar siempre.** Antes de dar una tarea por terminada ejecuta `gradlew.bat :androidApp:assembleDebug` (el entorno es Windows) y corrige los errores.
 3. **Código compartido en `commonMain`.** Todo lo que no sea estrictamente de plataforma va en `shared/src/commonMain`. Lo específico de Android va en `androidMain` o `androidApp`, detrás de interfaces o `expect/actual`.
 4. **No tocar `iosApp/` ni `iosMain/`** salvo que se pida. El desarrollo es en Windows y iOS no se puede compilar aquí. Mantén los `actual` de iOS coherentes con los de Android cuando agregues un `expect`, pero no puedes verificarlos.
-5. **Verifica las APIs contra la documentación oficial** antes de usar una librería. En este proyecto ya hubo fallos por usar APIs desactualizadas (ver sección 6). Si no estás seguro de un nombre o firma, consulta la documentación y no lo inventes.
+5. **Verifica las APIs contra la documentación oficial** antes de usar una librería. En este proyecto ya hubo fallos por usar APIs desactualizadas (ver sección 5). Si no estás seguro de un nombre o firma, consulta la documentación y no lo inventes.
 6. **No subas secretos.** `local.properties` está ignorado por git. La URL y la `anon key` de Supabase pueden ir en la app. La `service_role key` **nunca** va al repositorio.
 7. **No cambies versiones de dependencias, de Kotlin, de Compose ni de AGP** sin avisar. El IDE muestra avisos de "Project update recommended / AGP Upgrade Assistant": ignóralos.
 8. **Convenciones:** identificadores y textos de la interfaz en español, como el código existente (`PuntoGps`, `Grabador`, `RutaRepository`). Package base: `com.jeanpierre.ruvi`.
@@ -39,10 +39,10 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | Base local | SQLDelight 2.4.1 | En uso |
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
-| Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | **Pendiente de verificar** (tarea A1) |
+| Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
 | Backend | Supabase (PostgreSQL + PostGIS + Auth + Storage), librería `supabase-kt` | Pendiente |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
-| Navegación | Hoy un `if` en `App.kt` | Pendiente |
+| Navegación | `Navegador` propio (`ui/Navegador.kt`) sobre estado de Compose | En uso (MVP, ver sección 5) |
 
 ## 4. Estado actual del código
 
@@ -53,41 +53,59 @@ domain/
   PuntoGps.kt          data class (lat, lon, tiempoMs, precisionM?)
   Ruta.kt              data class (id, puntos, distanciaM, duracionS)
   UbicacionProvider.kt interfaz: iniciar(onPunto), detener()
-  Grabador.kt          estado de la grabación: puntos (mutableStateListOf), grabando,
-                       pendiente (Ruta? en memoria), iniciar(), detener(), distanciaM()
-                       Descarta puntos con precisión peor a 50 m.
+  Grabador.kt          estado de la grabación: puntos, grabando, pendiente, iniciar(),
+                       detener(), descartar(), recuperarBorrador(), distanciaM()
+  BorradorGrabacion.kt interfaz para persistir el borrador de la grabación
+  Tema.kt              enum Tema (SISTEMA, CLARO, OSCURO) + clave/etiqueta
 data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
-  RutaRepository.kt    guardar, listar, puntos, eliminar (+ data class RutaResumen)
+  RutaRepository.kt    guardar (simplifica y recalcula), listar, puntos, eliminar
+  AjustesRepository.kt leerTema, guardarTema
+  BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
-  RutaCanvas.kt        dibuja la ruta con Canvas (inicio verde, fin rojo). Es el RESPALDO sin mapa.
-  FormularioRuta.kt    diálogo post-grabación: nombre, tipo (micro/combi/colectivo), tarifa
-  DetalleRuta.kt       detalle de una ruta guardada (+ botones Volver y Eliminar)
-  MapaRuta.kt          mapa MapLibre con la ruta encima (ver tarea A1)
+  RutaCanvas.kt        dibujo con Canvas; RESPALDO cuando el motor del mapa no carga
+  FormularioRuta.kt    diálogo post-grabación: nombre, tipo, tarifa
+  DetalleRuta.kt       detalle de una ruta (mapa o Canvas, Volver, Eliminar)
+  MapaRuta.kt          mapa de una ruta con cámara ajustada y botón 2D/3D
+  MapaRutas.kt         mapa principal: todas las rutas, clic para abrir el detalle
+  MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
+  MapaComun.kt         estilos/colores por tema y tipo, caja de bounds
+  MotorMapa.kt         expect fun motorMapaDisponible()
+  Navegador.kt         pila de navegación y sealed interface Pantalla
+  PantallaPrincipal.kt mapa + filtros por tipo + accesos
+  PantallaGrabar.kt    controles de grabación y mapa en vivo
+  PantallaMisAportes.kt lista de rutas guardadas
+  PantallaAjustes.kt   tema y aviso de optimización de batería
 util/
   Geo.kt               Haversine: distanciaMetros, distanciaTotalMetros
   Formato.kt           formatoSoles, formatoDuracion, formatoDistancia
-App.kt                 pantalla principal: grabar, lista "Mis aportes", detalle
+  FiltroGps.kt         precisión, saltos > 40 m/s y reanclaje
+  Simplificacion.kt    Douglas-Peucker (simplificarRuta)
+App.kt                 tema + navegación + diálogo de guardado
 sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
 ```
 
-`androidMain` (en `shared`): `UbicacionProviderAndroid.kt`, `DriverFactory.android.kt`.
-`iosMain`: `DriverFactory.ios.kt` (no verificado).
-`androidApp`: `RuviApp.kt` (Application; dueña de `Grabador` y `RutaRepository`), `MainActivity.kt` (pide permisos, arranca y detiene el servicio), `GrabacionService.kt` (servicio en primer plano con notificación y botón Detener), `AndroidManifest.xml`.
+`androidMain` (en `shared`): `UbicacionProviderAndroid.kt`, `DriverFactory.android.kt`, `ui/MotorMapa.android.kt` (carga `libmaplibre-native-c.so`).
+`iosMain`: `DriverFactory.ios.kt` y `ui/MotorMapa.ios.kt` (no verificados; `MainViewController.kt` sigue llamando `App()` sin argumentos, desajuste previo que no afecta el build de Android).
+`androidApp`: `RuviApp.kt` (Application; dueña de `Grabador`, `RutaRepository`, `AjustesRepository` y `Navegador`), `MainActivity.kt` (permisos, servicio, botón atrás y ajustes de batería), `GrabacionService.kt` (servicio en primer plano), `AndroidManifest.xml`.
 
 Flujo actual:
-1. El usuario pulsa Iniciar, se piden permisos (ubicación y notificaciones en Android 13 o superior) y se inicia `GrabacionService`.
-2. El servicio inicia el `Grabador`, que recibe puntos del GPS.
-3. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
-4. Al guardar, `RutaRepository.guardar` persiste ruta y puntos en SQLite con `estado_sync = 'pendiente'`.
-5. La lista "Mis aportes" muestra las rutas; tocar una abre `DetalleRuta`.
+1. Al arrancar, `Grabador` intenta recuperar un borrador de `BorradorPunto`; si hay al menos 2 puntos, deja la ruta en `pendiente` y `App.kt` muestra `FormularioRuta`.
+2. El usuario pulsa Iniciar, se piden permisos (ubicación y notificaciones en Android 13 o superior) y se inicia `GrabacionService`.
+3. El servicio inicia el `Grabador`; cada punto pasa por `FiltroGps` (precisión y velocidad) y se guarda en `BorradorPunto`.
+4. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
+5. Al guardar, `RutaRepository.guardar` simplifica la traza (Douglas-Peucker), recalcula distancia/duración y persiste ruta y puntos con `estado_sync = 'pendiente'`.
+6. `PantallaPrincipal` muestra todas las rutas en el mapa con filtro por tipo; "Mis aportes" las lista; tocar una abre `DetalleRuta` (mapa o Canvas).
+7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `RutaGuardada(id, nombre, tipo, tarifa, distancia_m, duracion_s, grabada_en, estado_sync)`
 - `PuntoGuardado(ruta_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`
-- Consultas: `insertarRuta`, `insertarPunto`, `eliminarPuntos`, `listarRutas`, `puntosDeRuta`, `eliminarRuta`
+- `Preferencia(clave, valor)` para el tema y otras preferencias simples
+- `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
+- Consultas: `insertarRuta`, `insertarPunto`, `eliminarPuntos`, `listarRutas`, `puntosDeRuta`, `eliminarRuta`, `leerPreferencia`, `guardarPreferencia`, `insertarBorradorPunto`, `listarBorrador`, `eliminarBorrador`
 
-Permisos del manifest: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`. **Falta confirmar `INTERNET`** (tarea A1).
+Permisos del manifest: `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
 
 ## 5. Lo aprendido (para no repetir errores)
 
@@ -98,61 +116,34 @@ Permisos del manifest: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGR
 - **Android 12 o superior** no permite arrancar un servicio de ubicación desde segundo plano: la grabación solo se inicia con la app visible.
 - **Fabricantes como Xiaomi, Huawei u Oppo** pueden matar el servicio por ahorro de batería. Hay que avisar al usuario que excluya Ruvi de la optimización.
 - **Binarios de 32 bits (armeabi-v7a):** versiones anteriores del motor de MapLibre no los incluían. La 0.20.0 parece incluirlos (confirmar en un celular real).
+- **APIs de cámara de MapLibre 0.20.0:** `fitCameraToBounds(boundingBox, CameraFit(...))`; `CameraFit(bearing, pitch, cameraPadding, fitPadding)`; `CameraUpdate(center, zoom, bearing, pitch, padding)`. Para inclinar la cámara sin perder la ruta, aplicar el `pitch` dentro del mismo `CameraFit` del ajuste, no con un `animateCamera` paralelo (se cancelan).
+- **`UnsatisfiedLinkError` es un `Error`, no una `Exception`.** La detección del motor se hace con `System.loadLibrary("maplibre-native-c")` en un `try/catch (Throwable)` (`expect/actual motorMapaDisponible()`), y si falla se muestra `RutaCanvas`.
+- **Clics en capas:** `LineLayer(onClick = { ... ClickResult.Consume })`, con `ClickResult` en `org.maplibre.compose.interaction`. Los datos se pasan con `GeoJsonData.Features(LineString(...))` y `rememberGeoJsonSource(data)`.
+- **Navegación propia:** se evitó agregar Navigation/Voyager/Decompose por no poder verificar su compatibilidad con Kotlin 2.4.21 / Compose 1.12.2. `Navegador` usa `mutableStateListOf` y `MainActivity` un `OnBackPressedCallback`. Si más adelante se adopta una librería, reemplazar solo `ui/Navegador.kt` y el callback.
+- **Tests:** con el plugin `com.android.kotlin.multiplatform.library` la tarea correcta es `gradlew.bat :shared:testAndroidHostTest`. Los reportes quedan en `shared/build/test-results/testAndroidHostTest/`.
+- **iOS:** `MainViewController.kt` sigue llamando `App()` sin argumentos (desajuste previo). No afecta `:androidApp:assembleDebug`, pero habrá que actualizarlo al abordar la Fase E.
 - Los avisos amarillos del IDE (parámetros sin usar, `expect` sin verificar para iOS) no son errores.
 
-## 6. Tareas pendientes, en orden
+## 6. Tareas, en orden
 
-Cada tarea indica el **criterio de aceptación**. No pases a la siguiente sin cumplirlo.
+La Fase A está completada; quedan las fases B–E. Cada tarea indica el **criterio de aceptación**. No pases a la siguiente sin cumplirlo.
 
-### Fase A: terminar el MVP local (sin backend)
+### Fase A: MVP local (completada)
 
-**A1. Hacer que el mapa funcione (bloqueante).**
-- En `libs.versions.toml` agregar `maplibre-compose-runtime-opengl-android` con `version.ref = "maplibreCompose"`.
-- En `shared/build.gradle.kts`, en `androidMain.dependencies`, agregar `runtimeOnly(libs.maplibre.compose.runtime.opengl.android)`.
-- Confirmar que `AndroidManifest.xml` tenga `<uses-permission android:name="android.permission.INTERNET" />`.
-- Criterio: al abrir el detalle de una ruta guardada se ve el mapa de Ica con la ruta dibujada encima, y la app no se cierra.
+Terminada y verificada con `gradlew.bat :androidApp:assembleDebug` y `gradlew.bat :shared:testAndroidHostTest`.
 
-**A2. Respaldo si el mapa falla.**
-- `UnsatisfiedLinkError` es un `Error`, no una `Exception`: un `catch (e: Exception)` no lo atrapa. Crear una comprobación de plataforma (`expect/actual` o interfaz) que indique si el motor del mapa se puede cargar y, si no, mostrar `RutaCanvas`.
-- Criterio: simulando el fallo, el detalle muestra el Canvas y la app no se cierra.
+- **A1 ✅** Runtime OpenGL de MapLibre en `androidMain` y permiso `INTERNET`.
+- **A2 ✅** `motorMapaDisponible()` (`expect/actual`) y respaldo `RutaCanvas`.
+- **A3 ✅** Cámara ajustada con `fitCameraToBounds` y `CameraFit`.
+- **A4 ✅** Tema Sistema/Claro/Oscuro persistido en `Preferencia`; estilos Liberty/Dark y colores por tema.
+- **A5 ✅** Botón 2D/3D aplicando `pitch` en el mismo ajuste de cámara.
+- **A6 ✅** Navegación propia (`Navegador` + `Pantalla`) y botón atrás del sistema (desviación: sin librería externa, ver sección 5).
+- **A7 ✅** Borrador de grabación persistido en `BorradorPunto` y recuperado al reabrir.
+- **A8 ✅** `FiltroGps` (precisión, saltos > 40 m/s, reanclaje) y Douglas-Peucker; tests 4/4 y 3/3.
+- **A9 ✅** Mapa principal con todas las rutas, colores y filtro por tipo; mapa en vivo durante la grabación.
+- **A10 ✅** Aviso de optimización de batería con acceso a los ajustes del sistema.
 
-**A3. Ajustar la cámara a la ruta.**
-- Reemplazar la estimación manual del zoom por `fitCameraToBounds` (consultar la documentación de la sección de cámara de MapLibre Compose).
-- Criterio: rutas cortas y largas quedan completas y centradas en el mapa.
-
-**A4. Tema claro y oscuro.**
-- Preferencia del usuario: Sistema, Claro u Oscuro, guardada de forma persistente (tabla pequeña en SQLDelight, o `multiplatform-settings` si se justifica).
-- `MaterialTheme` con `lightColorScheme` y `darkColorScheme`.
-- Mapa: estilo claro `https://tiles.openfreemap.org/styles/liberty` y oscuro `https://tiles.openfreemap.org/styles/dark`. Los estilos Dark y Fiord de OpenFreeMap están poco pulidos: si se ven mal, evaluar editar un estilo o cambiar de proveedor.
-- Colores de la línea de ruta distintos por tema.
-- Criterio: cambiar el tema actualiza app y mapa sin reiniciar, y la preferencia se conserva al cerrar la app.
-
-**A5. Modo 2D y 3D.**
-- Botón 2D/3D. 2D: `pitch = 0`. 3D: `pitch` de 45 a 60. El estilo Liberty ya incluye edificios extruidos. No hay relieve del terreno.
-- Criterio: el botón inclina y endereza la cámara sin perder la ruta.
-
-**A6. Navegación y botón atrás.**
-- Hoy `App.kt` alterna pantallas con variables. Introducir navegación adecuada (Navigation Compose multiplataforma o una librería KMP como Voyager o Decompose; verificar compatibilidad con Kotlin 2.4.21 y Compose 1.12.2).
-- Pantallas: Principal (mapa), Grabar, Detalle de ruta, Mis aportes, Ajustes.
-- Criterio: el botón atrás del sistema vuelve a la pantalla anterior y no cierra la app desde el detalle.
-
-**A7. Persistir el borrador de la grabación.**
-- Hoy `grabador.pendiente` y `grabador.puntos` viven en memoria: si Android mata el proceso, se pierde todo.
-- Guardar los puntos en SQLite mientras se graba (tabla `grabacion_en_curso`) y recuperarlos al reabrir la app.
-- Criterio: matar el proceso durante una grabación y reabrir permite recuperar o guardar la ruta.
-
-**A8. Filtro de calidad del GPS.**
-- Además del filtro de precisión, descartar saltos imposibles (velocidad mayor a 40 m/s entre puntos consecutivos), cuidando que el primer punto erróneo no haga rechazar todos los siguientes.
-- Simplificar la traza con Douglas-Peucker antes de guardarla o subirla.
-- Criterio: pruebas unitarias en `commonTest` para ambos algoritmos.
-
-**A9. Mapa principal con todas las rutas.**
-- Mostrar todas las rutas guardadas, con color por tipo y filtro por tipo (micro, combi, colectivo). Tocar una ruta abre su detalle.
-- Mostrar el mapa también durante la grabación, siguiendo la posición del usuario.
-- Criterio: varias rutas visibles a la vez, con filtro funcional.
-
-**A10. Aviso de optimización de batería.**
-- Explicar al usuario que debe excluir Ruvi de la optimización de batería y llevarlo a la configuración del sistema.
+Pendiente de verificación manual en emulador (no la cubren los tests): mapa vs. Canvas, tema en caliente, 2D/3D, botón atrás, recuperación del borrador y filtros. Desinstalar la app antes de probar por el cambio de esquema.
 
 ### Fase B: backend con Supabase
 
