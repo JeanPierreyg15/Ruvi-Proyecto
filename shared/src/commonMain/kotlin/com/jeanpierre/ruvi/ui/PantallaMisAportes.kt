@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,9 @@ import com.jeanpierre.ruvi.util.formatoDistancia
 fun PantallaMisAportes(
     rutas: List<RutaResumen>,
     oscuro: Boolean,
+    cuenta: String?,
+    desconectado: Boolean,
+    onReintentar: (String) -> Unit,
     onRutaClick: (String) -> Unit,
     onGrabar: () -> Unit
 ) {
@@ -46,6 +50,22 @@ fun PantallaMisAportes(
             contentPadding = PaddingValues(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
+            if (rutas.any { it.traza.estadoSync != "sincronizado" }) {
+                item {
+                    val mensaje = when {
+                        desconectado -> "Hay cambios pendientes. Se sincronizarán al volver la conexión."
+                        cuenta == null -> "Hay cambios pendientes. Inicia sesión para sincronizarlos."
+                        rutas.any { it.traza.estadoSync == "error" && it.usuarioId == cuenta } ->
+                            "Hay cambios pendientes. Puedes reintentar la sincronización."
+                        rutas.any { it.traza.estadoSync != "sincronizado" && it.usuarioId != null && it.usuarioId != cuenta } ->
+                            "Algunos cambios pendientes requieren la cuenta que los subió."
+                        else -> "Hay cambios pendientes de sincronizar."
+                    }
+                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Text(mensaje, Modifier.fillMaxWidth().padding(Espacio.corto))
+                    }
+                }
+            }
             if (rutas.isEmpty()) {
                 item {
                     Surface(
@@ -68,14 +88,24 @@ fun PantallaMisAportes(
                 }
             }
             items(rutas, key = { it.traza.id }) { ruta ->
-                TarjetaAporte(ruta, oscuro) { onRutaClick(ruta.traza.id) }
+                val puedeReintentar = ruta.traza.estadoSync == "error" && cuenta != null && ruta.usuarioId == cuenta
+                TarjetaAporte(
+                    ruta, oscuro,
+                    onReintentar = if (puedeReintentar) ({ onReintentar(ruta.traza.id) }) else null,
+                    onClick = { onRutaClick(ruta.traza.id) }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Unit) {
+private fun TarjetaAporte(
+    ruta: RutaResumen,
+    oscuro: Boolean,
+    onReintentar: (() -> Unit)?,
+    onClick: () -> Unit
+) {
     val colores = MaterialTheme.colorScheme
     val (linea, traza) = ruta
     val tipo = TipoTransporte.desde(linea.tipo)
@@ -128,10 +158,15 @@ private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Uni
                     contentColor = colores.onSecondaryContainer
                 ) {
                     Text(
-                        estadoVisible(traza.estadoSync),
+                        estadoVisible(ruta),
                         Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
                         style = MaterialTheme.typography.labelLarge
                     )
+                }
+                if (onReintentar != null) {
+                    TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Reintentar")
+                    }
                 }
             }
         }

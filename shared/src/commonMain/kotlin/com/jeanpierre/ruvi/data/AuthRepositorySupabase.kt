@@ -49,7 +49,17 @@ private class AuthRepositorySupabase(private val auth: Auth) : AuthRepository {
         when (estado) {
             SessionStatus.Initializing -> EstadoSesion.Cargando
             is SessionStatus.NotAuthenticated -> EstadoSesion.Invitado
-            is SessionStatus.RefreshFailure -> EstadoSesion.NoVerificada
+            is SessionStatus.RefreshFailure -> {
+                // La identidad guardada solo autoriza preparar acciones locales mientras se renueva el token.
+                val usuario = try {
+                    auth.sessionManager.loadSessionOrNull()?.user?.id
+                } catch (cancelacion: CancellationException) {
+                    throw cancelacion
+                } catch (_: Exception) {
+                    null
+                }
+                EstadoSesion.NoVerificada(usuario)
+            }
             is SessionStatus.Authenticated ->
                 EstadoSesion.Autenticada(estado.session.user?.email, estado.session.user?.id)
         }

@@ -47,6 +47,8 @@ fun DetalleRuta(
     ruta: RutaResumen,
     puntos: List<PuntoGps>,
     oscuro: Boolean,
+    puedeEliminar: Boolean,
+    puedeSubir: Boolean,
     onSolicitarAccion: (MotivoAcceso) -> Unit,
     onVolver: () -> Unit,
     onEliminar: () -> Unit
@@ -93,32 +95,45 @@ fun DetalleRuta(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
                 Text(fechaRuta(traza.grabadaEn), color = colores.onSurfaceVariant)
-                Text(estadoVisible(traza.estadoSync), color = colores.onSurfaceVariant)
+                Text(estadoVisible(ruta), color = colores.onSurfaceVariant)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
-                Button(
-                    onClick = { onSolicitarAccion(MotivoAcceso.SUBIR) },
-                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Subir ruta")
-                ) { Text("Subir ruta") }
+            if (!ruta.borradoPendiente) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                    if (puedeSubir) {
+                        Button(
+                            onClick = { onSolicitarAccion(MotivoAcceso.SUBIR) },
+                            modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Subir ruta")
+                        ) { Text("Subir ruta") }
+                    }
+                    OutlinedButton(
+                        onClick = { onSolicitarAccion(MotivoAcceso.VOTAR) },
+                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Votar vigencia")
+                    ) { Text("Votar vigencia") }
+                }
+            }
+            if (puedeEliminar) {
                 OutlinedButton(
-                    onClick = { onSolicitarAccion(MotivoAcceso.VOTAR) },
-                    modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Votar vigencia")
-                ) { Text("Votar vigencia") }
+                    onClick = { confirmaEliminar = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .descripcionAccion("Eliminar recorrido de $nombre"),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error)
+                ) { Text("Eliminar recorrido") }
+            } else if (ruta.usuarioId != null && !ruta.borradoPendiente) {
+                Text("Para eliminar este recorrido, entra con la cuenta que lo subió.", color = colores.onSurfaceVariant)
             }
-            OutlinedButton(
-                onClick = { confirmaEliminar = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .descripcionAccion("Eliminar recorrido de $nombre"),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error)
-            ) { Text("Eliminar recorrido") }
         }
     }
 
-    if (confirmaEliminar) {
+    if (confirmaEliminar && puedeEliminar) {
         AlertDialog(
             onDismissRequest = { confirmaEliminar = false },
             title = { Text("¿Eliminar este recorrido?") },
-            text = { Text("Se borrará el recorrido de «$nombre». La línea seguirá disponible.") },
+            text = {
+                Text(
+                    if (ruta.usuarioId == null) "Se borrará el recorrido de «$nombre» de este teléfono. La línea seguirá disponible."
+                    else "Se borrará el recorrido de «$nombre» de este teléfono y de la nube. Si no hay conexión, el borrado quedará pendiente. La línea seguirá disponible."
+                )
+            },
             dismissButton = {
                 TextButton(
                     onClick = { confirmaEliminar = false },

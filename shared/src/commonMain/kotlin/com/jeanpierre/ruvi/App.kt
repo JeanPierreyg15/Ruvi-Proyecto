@@ -20,6 +20,7 @@ import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.AjustarContrasteBarras
 import com.jeanpierre.ruvi.ui.BienvenidaGrabacion
@@ -47,6 +48,7 @@ fun App(
     repositorio: RutaRepository,
     ajustes: AjustesRepository,
     auth: AuthRepository,
+    sincronizacion: SincronizacionRepository,
     onRevisarSincronizacion: () -> Unit,
     navegador: Navegador,
     onIniciar: () -> Unit,
@@ -75,20 +77,35 @@ fun App(
 
     AjustarContrasteBarras(oscuro)
     TemaRuvi(oscuro) {
-        var rutas by remember { mutableStateOf(repositorio.listar()) }
+        val rutasIniciales = remember(repositorio) { repositorio.listar() }
+        val rutas by repositorio.rutas.collectAsState(initial = rutasIniciales)
         val desconectado = sinConexion()
         var mostrarBienvenida by rememberSaveable { mutableStateOf(false) }
         var bienvenidaLeida by rememberSaveable { mutableStateOf(false) }
         val sesion by auth.sesion.collectAsState(initial = EstadoSesion.Cargando)
+        val cuentaLocal = when (val cuenta = sesion) {
+            is EstadoSesion.Autenticada -> cuenta.usuarioId
+            is EstadoSesion.NoVerificada -> cuenta.usuarioId
+            else -> null
+        }
         var avisoCuenta by rememberSaveable { mutableStateOf<String?>(null) }
+
+        fun reintentar(id: String) {
+            val usuario = cuentaLocal ?: return
+            sincronizacion.reintentar(id, usuario)
+            onRevisarSincronizacion()
+        }
 
         fun solicitarAccion(motivo: MotivoAcceso) {
             when (sesion) {
                 EstadoSesion.Invitado -> navegador.ir(Pantalla.Acceso(motivo))
                 EstadoSesion.Cargando -> avisoCuenta = "Estamos comprobando tu sesión. Intenta de nuevo en unos segundos."
                 EstadoSesion.NoConfigurada -> avisoCuenta = "El acceso a la cuenta no está configurado en esta instalación."
-                EstadoSesion.NoVerificada -> avisoCuenta = "No se pudo verificar la sesión. Revisa tu conexión."
-                is EstadoSesion.Autenticada -> avisoCuenta = motivo.aviso
+                is EstadoSesion.NoVerificada -> avisoCuenta = "No se pudo verificar la sesión. Revisa tu conexión."
+                is EstadoSesion.Autenticada -> {
+                    if (motivo == MotivoAcceso.SUBIR) onRevisarSincronizacion()
+                    avisoCuenta = motivo.aviso
+                }
             }
         }
 
@@ -113,12 +130,8 @@ fun App(
                     repositorio.guardar(pendiente, destino, sentido)
                     onRevisarSincronizacion()
                     grabador.pendiente = null
-                    rutas = repositorio.listar()
                 },
-                onDescartar = {
-                    grabador.descartar()
-                    rutas = repositorio.listar()
-                }
+                onDescartar = { grabador.descartar() }
             )
         }
 
@@ -126,7 +139,7 @@ fun App(
         MarcoNavegacion(pantalla, navegador::seleccionar) {
             when (pantalla) {
                 Pantalla.Principal -> PantallaPrincipal(
-                    rutas = rutas,
+                    rutas = rutas.filterNot { it.borradoPendiente },
                     oscuro = oscuro,
                     desconectado = desconectado,
                     cargarPuntos = { id -> repositorio.puntos(id) },
@@ -161,6 +174,9 @@ fun App(
                 Pantalla.MisAportes -> PantallaMisAportes(
                     rutas = rutas,
                     oscuro = oscuro,
+                    cuenta = cuentaLocal,
+                    desconectado = desconectado,
+                    onReintentar = ::reintentar,
                     onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
                     onGrabar = { navegador.ir(Pantalla.Grabar) }
                 )
@@ -174,12 +190,18 @@ fun App(
                             ruta = resumen,
                             puntos = puntos,
                             oscuro = oscuro,
+                            puedeEliminar = resumen.puedeEliminar(cuentaLocal),
+                            puedeSubir = !resumen.borradoPendiente && resumen.traza.estadoSync == "pendiente" &&
+                                (resumen.usuarioId == null || resumen.usuarioId == cuentaLocal),
                             onSolicitarAccion = ::solicitarAccion,
                             onVolver = { navegador.atras() },
                             onEliminar = {
-                                repositorio.eliminar(resumen.traza.id)
-                                rutas = repositorio.listar()
-                                navegador.atras()
+                                if (sincronizacion.solicitarBorrado(resumen.traza.id, cuentaLocal)) {
+                                    onRevisarSincronizacion()
+                                    navegador.atras()
+                                } else {
+                                    avisoCuenta = "Solo puedes eliminar tus propios recorridos."
+                                }
                             }
                         )
                     }
@@ -187,6 +209,7 @@ fun App(
                 Pantalla.Ajustes -> PantallaAjustes(
                     tema = tema,
                     sesion = sesion,
+                    onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
                     onCerrarSesion = auth::cerrarSesion,
                     onCambiarTema = { nuevo ->
                         tema = nuevo

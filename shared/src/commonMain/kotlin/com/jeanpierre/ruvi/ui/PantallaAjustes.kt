@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 fun PantallaAjustes(
     tema: Tema,
     sesion: EstadoSesion,
+    onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
     onCambiarTema: (Tema) -> Unit,
     onAbrirAjustesBateria: () -> Unit
@@ -55,7 +56,7 @@ fun PantallaAjustes(
                 .padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            SeccionCuenta(sesion, onCerrarSesion)
+            SeccionCuenta(sesion, onIniciarSesion, onCerrarSesion)
             SeccionAjustes("Apariencia") {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {
@@ -92,19 +93,28 @@ fun PantallaAjustes(
 }
 
 @Composable
-private fun SeccionCuenta(sesion: EstadoSesion, onCerrarSesion: suspend () -> ResultadoAuth) {
+private fun SeccionCuenta(
+    sesion: EstadoSesion,
+    onIniciarSesion: () -> Unit,
+    onCerrarSesion: suspend () -> ResultadoAuth
+) {
     val alcance = rememberCoroutineScope()
     var cerrando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     SeccionAjustes("Cuenta") {
         when (sesion) {
             EstadoSesion.Cargando -> Text("Comprobando la sesión…")
-            EstadoSesion.Invitado -> Text("Usas Ruvi sin cuenta. Tus rutas se guardan en este teléfono.")
+            EstadoSesion.Invitado -> {
+                Text("Usas Ruvi sin cuenta. Tus rutas se guardan en este teléfono.")
+                Button(onClick = onIniciarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Iniciar sesión")
+                }
+            }
             EstadoSesion.NoConfigurada -> Text("El acceso a la cuenta no está configurado en esta instalación.")
-            EstadoSesion.NoVerificada -> Text("No se pudo verificar la sesión. Revisa tu conexión.")
+            is EstadoSesion.NoVerificada -> Text("No se pudo verificar la sesión. Revisa tu conexión.")
             is EstadoSesion.Autenticada -> Text(sesion.correo ?: "Sesión iniciada")
         }
-        if (sesion is EstadoSesion.Autenticada || sesion == EstadoSesion.NoVerificada) {
+        if (sesion is EstadoSesion.Autenticada || sesion is EstadoSesion.NoVerificada) {
             val etiqueta = if (cerrando) "Cerrando sesión…" else "Cerrar sesión"
             Button(
                 onClick = {

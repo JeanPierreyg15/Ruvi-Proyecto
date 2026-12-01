@@ -1,5 +1,6 @@
 package com.jeanpierre.ruvi.data
 
+import app.cash.sqldelight.Query
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.DestinoTraza
 import com.jeanpierre.ruvi.domain.Linea
@@ -10,9 +11,21 @@ import com.jeanpierre.ruvi.domain.Traza
 import com.jeanpierre.ruvi.util.TrazaCandidata
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
 import com.jeanpierre.ruvi.util.simplificarRuta
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
-data class RutaResumen(val linea: Linea, val traza: Traza)
+data class RutaResumen(
+    val linea: Linea,
+    val traza: Traza,
+    val usuarioId: String?,
+    val borradoPendiente: Boolean
+) {
+    fun puedeEliminar(cuenta: String?): Boolean =
+        !borradoPendiente && if (usuarioId == null) traza.estadoSync == "pendiente" else usuarioId == cuenta
+}
 
 class RutaRepository(private val db: RuviDatabase) {
     fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?) {
@@ -53,9 +66,19 @@ class RutaRepository(private val db: RuviDatabase) {
                 traza = Traza(
                     it.id, it.linea_id, it.distancia_m, it.duracion_s, it.grabada_en,
                     it.estado_sync, Sentido.desde(it.sentido)
-                )
+                ),
+                usuarioId = it.usuario_id,
+                borradoPendiente = it.borrar != 0L
             )
         }
+
+    val rutas = callbackFlow {
+        val consulta = db.ruviQueries.listarTrazas()
+        val observador = Query.Listener { trySend(Unit) }
+        consulta.addListener(observador)
+        trySend(Unit)
+        awaitClose { consulta.removeListener(observador) }
+    }.conflate().map { listar() }
 
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
@@ -72,11 +95,4 @@ class RutaRepository(private val db: RuviDatabase) {
         db.ruviQueries.puntosDeTraza(trazaId).executeAsList().map {
             PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat())
         }
-
-    fun eliminar(trazaId: String) {
-        db.transaction {
-            db.ruviQueries.eliminarPuntos(trazaId)
-            db.ruviQueries.eliminarTraza(trazaId)
-        }
-    }
 }

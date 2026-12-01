@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoSoles
@@ -33,9 +34,11 @@ internal fun nombreVisible(linea: Linea): String {
     return linea.nombre.trim().replaceFirst(prefijo, "").ifBlank { "Línea sin nombre" }
 }
 
-internal fun estadoVisible(estado: String): String = when (estado) {
-    "pendiente" -> "Solo en este teléfono"
-    "sincronizado" -> "Sincronizada"
+internal fun estadoVisible(ruta: RutaResumen): String = when (ruta.traza.estadoSync) {
+    "pendiente" -> if (ruta.borradoPendiente) "Borrado pendiente" else "Solo en este teléfono"
+    "subiendo" -> if (ruta.borradoPendiente) "Borrando…" else "Subiendo…"
+    "sincronizado" -> "Subida"
+    "error" -> if (ruta.borradoPendiente) "Error al borrar" else "Error al subir"
     else -> "Estado desconocido"
 }
 

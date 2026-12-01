@@ -28,9 +28,10 @@ class RuviApp : Application() {
     )
     private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db) }
     val authRepository get() = supabase.auth
+    val sincronizacion get() = supabase.sincronizacion
     val sincronizador by lazy {
         SincronizadorRutas(
-            supabase.sincronizacion, authRepository, ConectividadAndroid(this),
+            sincronizacion, authRepository, ConectividadAndroid(this),
             CoroutineScope(SupervisorJob() + Dispatchers.IO)
         )
     }

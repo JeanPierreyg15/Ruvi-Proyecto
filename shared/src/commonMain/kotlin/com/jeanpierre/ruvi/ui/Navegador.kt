@@ -14,10 +14,11 @@ sealed interface Pantalla {
     data class Acceso(val motivo: MotivoAcceso) : Pantalla
 }
 
-enum class MotivoAcceso(val solicitud: String, val aviso: String) {
+enum class MotivoAcceso(val solicitud: String, val aviso: String?) {
+    CUENTA("Accede a tu cuenta de Ruvi", null),
     SUBIR(
         "Para subir tu ruta y que otros la vean, inicia sesión",
-        "La subida todavía no está disponible. Tu ruta sigue guardada en este teléfono."
+        "Tu ruta se subirá cuando haya conexión y tu sesión esté activa."
     ),
     VOTAR(
         "Para votar si esta línea sigue vigente, inicia sesión",
