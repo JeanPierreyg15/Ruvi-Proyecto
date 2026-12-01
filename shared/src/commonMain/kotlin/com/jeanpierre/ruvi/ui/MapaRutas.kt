@@ -14,6 +14,8 @@ import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.overlay.MapOverlay
+import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
@@ -64,13 +66,13 @@ fun MapaRutas(
                     id = "borde-${ruta.id}",
                     source = fuente,
                     color = const(colorBorde(oscuro)),
-                    width = const(7.dp)
+                    width = const(10.dp)
                 )
                 LineLayer(
                     id = "ruta-${ruta.id}",
                     source = fuente,
                     color = const(colorTipo(ruta.tipo, oscuro)),
-                    width = const(5.dp),
+                    width = const(6.dp),
                     hitPadding = 14.dp,
                     onClick = {
                         onRutaClick(ruta.id)
@@ -93,5 +95,7 @@ fun MapaRutas(
         }
     }
 
-    MaplibreMap(state = estado, modifier = modifier)
+    MaplibreMap(state = estado, modifier = modifier, interactions = InteraccionesMapa2D) {
+        include(MapOverlay.AttributionOnly)
+    }
 }

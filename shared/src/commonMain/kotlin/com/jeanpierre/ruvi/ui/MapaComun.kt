@@ -3,11 +3,21 @@ package com.jeanpierre.ruvi.ui
 import androidx.compose.ui.graphics.Color
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
+import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.spatialk.geojson.BoundingBox
 
-fun urlEstilo(oscuro: Boolean) =
-    if (oscuro) "https://tiles.openfreemap.org/styles/dark"
-    else "https://tiles.openfreemap.org/styles/liberty"
+internal fun urlEstilo(oscuro: Boolean, tresD: Boolean = false): String {
+    val estilo = when {
+        tresD -> "liberty"
+        oscuro -> "dark"
+        else -> "positron"
+    }
+    return "https://tiles.openfreemap.org/styles/$estilo"
+}
+
+internal val InteraccionesMapa2D = MapInteractions {
+    camera { pitch { enabled = false } }
+}
 
 /** Caja que contiene todos los puntos, con un pequeño margen. */
 internal fun cajaDe(puntos: List<PuntoGps>): BoundingBox? {

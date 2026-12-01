@@ -1,10 +1,10 @@
 package com.jeanpierre.ruvi.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.PuntoGps
 import org.maplibre.compose.camera.CameraPosition
@@ -13,6 +13,8 @@ import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.overlay.MapOverlay
+import org.maplibre.compose.overlay.include
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
@@ -37,6 +39,7 @@ fun MapaGrabacion(
         else null
     }
 
+    val colorTraza = MaterialTheme.colorScheme.primary
     val estado = rememberMapState(
         baseStyle = BaseStyle.Uri(urlEstilo(oscuro)),
         initialCameraPosition = CameraPosition(center = centro, zoom = 15.0)
@@ -47,13 +50,13 @@ fun MapaGrabacion(
                 id = "grabacion-borde",
                 source = fuente,
                 color = const(colorBorde(oscuro)),
-                width = const(8.dp)
+                width = const(13.dp)
             )
             LineLayer(
                 id = "grabacion",
                 source = fuente,
-                color = const(if (oscuro) Color(0xFF80CBC4) else Color(0xFF00695C)),
-                width = const(5.dp)
+                color = const(colorTraza),
+                width = const(8.dp)
             )
         }
     }
@@ -66,5 +69,7 @@ fun MapaGrabacion(
         }
     }
 
-    MaplibreMap(state = estado, modifier = modifier)
+    MaplibreMap(state = estado, modifier = modifier, interactions = InteraccionesMapa2D) {
+        include(MapOverlay.AttributionOnly)
+    }
 }
