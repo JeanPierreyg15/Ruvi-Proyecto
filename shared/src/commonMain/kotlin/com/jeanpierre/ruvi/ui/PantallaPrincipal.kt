@@ -40,12 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
 import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.ZonaMapa
@@ -55,6 +58,7 @@ import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -80,12 +84,28 @@ fun PantallaPrincipal(
     var zonas by remember { mutableStateOf(emptyList<ZonaMapa>()) }
     var solicitudActualizacion by remember { mutableIntStateOf(0) }
     var ultimaSolicitud by remember { mutableIntStateOf(0) }
-    LaunchedEffect(zonas, desconectado, cuenta, sesionCargando, solicitudActualizacion) {
+    val estado = remember(zonas, desconectado, cuenta, sesionCargando, solicitudActualizacion) {
+        mutableStateOf<EstadoMapa>(EstadoMapa.EnEspera)
+    }
+    LaunchedEffect(estado) {
         if (zonas.isNotEmpty() && !desconectado && !sesionCargando) {
             val forzar = solicitudActualizacion != ultimaSolicitud
             if (!forzar) delay(400)
             ultimaSolicitud = solicitudActualizacion
-            withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta, forzar) }
+            val progreso = launch {
+                delay(150)
+                estado.value = EstadoMapa.Actualizando
+            }
+            val resultado = try {
+                withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta, forzar) }
+            } finally {
+                progreso.cancel()
+            }
+            estado.value = when (resultado) {
+                ResultadoDescargaMapa.Exito -> EstadoMapa.EnEspera
+                ResultadoDescargaMapa.NoConfigurada -> EstadoMapa.NoConfigurado
+                is ResultadoDescargaMapa.Error -> EstadoMapa.Error(resultado.mensaje)
+            }
         }
     }
     val locales = remember(rutas, cuentaLocal) {
@@ -144,15 +164,15 @@ fun PantallaPrincipal(
 
         Column(
             modifier = Modifier.align(Alignment.TopCenter)
-                .onSizeChanged { altoFiltros = it.height }
-                .statusBarsPadding()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = Espacio.corto, vertical = Espacio.corto),
+                .padding(horizontal = Espacio.corto),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            if (desconectado) AvisoSinConexion()
             Surface(
+                // El aviso cambia sin cambiar los insets del mapa ni el recuadro de descarga.
+                modifier = Modifier.onSizeChanged { altoFiltros = it.height }
+                    .statusBarsPadding().padding(top = Espacio.corto),
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp
@@ -184,11 +204,17 @@ fun PantallaPrincipal(
                     if (mapaDisponible) {
                         TextButton(
                             onClick = { solicitudActualizacion++ },
-                            enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando,
+                            enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando &&
+                                estado.value != EstadoMapa.Actualizando && estado.value != EstadoMapa.NoConfigurado,
                             modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Actualizar mapa") }
+                        ) { Text(if (estado.value is EstadoMapa.Error) "Reintentar mapa" else "Actualizar mapa") }
                     }
                 }
+            }
+            if (desconectado) {
+                AvisoSinConexion(mensaje = "Sin conexión. Se muestran las rutas guardadas en este teléfono.")
+            } else {
+                AvisoActualizacionMapa(estado.value)
             }
         }
 
@@ -215,6 +241,33 @@ fun PantallaPrincipal(
                 onRutaClick(ruta.id)
             }
         )
+    }
+}
+
+private sealed interface EstadoMapa {
+    data object EnEspera : EstadoMapa
+    data object Actualizando : EstadoMapa
+    data object NoConfigurado : EstadoMapa
+    data class Error(val mensaje: String) : EstadoMapa
+}
+
+@Composable
+private fun AvisoActualizacionMapa(estado: EstadoMapa) {
+    val mensaje = when (estado) {
+        EstadoMapa.EnEspera -> return
+        EstadoMapa.Actualizando -> "Actualizando mapa…"
+        EstadoMapa.NoConfigurado -> "La descarga del mapa no está configurada."
+        is EstadoMapa.Error -> estado.mensaje
+    }
+    val colores = MaterialTheme.colorScheme
+    val hayError = estado is EstadoMapa.Error
+    Surface(
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.medium,
+        color = if (hayError) colores.errorContainer else colores.surfaceContainer,
+        contentColor = if (hayError) colores.onErrorContainer else colores.onSurface
+    ) {
+        Text(mensaje, Modifier.padding(Espacio.corto), style = MaterialTheme.typography.labelLarge)
     }
 }
 

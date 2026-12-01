@@ -4,7 +4,9 @@ import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
 import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.ZonaMapa
+import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -66,9 +68,15 @@ internal class DescargaMapa(
         } catch (cancelacion: CancellationException) {
             throw cancelacion
         } catch (error: Exception) {
-            val mensaje = when ((error as? PostgrestRestException)?.code) {
-                "PGRST202" -> "La descarga del mapa aún no está disponible en el servidor."
-                "42501" -> "El servidor no permitió leer las rutas públicas."
+            val mensaje = when (error) {
+                is HttpRequestTimeoutException -> "El servidor tardó demasiado en responder."
+                is HttpRequestException -> "No se pudo conectar con el servidor del mapa."
+                is PostgrestRestException -> when (error.code) {
+                    "PGRST202", "PGRST205", "42703", "42P01" ->
+                        "La descarga del mapa aún no está disponible en el servidor."
+                    "42501" -> "El servidor no permitió leer las rutas públicas."
+                    else -> "El servidor no pudo actualizar el mapa."
+                }
                 else -> "No se pudo descargar el mapa."
             }
             ResultadoDescargaMapa.Error(mensaje)

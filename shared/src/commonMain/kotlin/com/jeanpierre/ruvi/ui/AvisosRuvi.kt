@@ -31,7 +31,10 @@ internal expect fun requiereAvisoDePermisos(): Boolean
 internal expect fun AjustarContrasteBarras(oscuro: Boolean)
 
 @Composable
-internal fun AvisoSinConexion(modifier: Modifier = Modifier) {
+internal fun AvisoSinConexion(
+    modifier: Modifier = Modifier,
+    mensaje: String = "Sin conexión. Puedes grabar y guardar rutas."
+) {
     val colores = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -40,7 +43,7 @@ internal fun AvisoSinConexion(modifier: Modifier = Modifier) {
         shape = MaterialTheme.shapes.medium
     ) {
         Text(
-            "Sin conexión. Puedes grabar y guardar rutas.",
+            mensaje,
             Modifier.padding(horizontal = Espacio.normal, vertical = Espacio.corto),
             style = MaterialTheme.typography.labelLarge
         )
