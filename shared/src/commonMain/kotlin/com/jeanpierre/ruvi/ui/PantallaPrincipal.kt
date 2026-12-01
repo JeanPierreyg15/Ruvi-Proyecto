@@ -1,31 +1,48 @@
 package com.jeanpierre.ruvi.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.IconoTransporte
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
+import com.jeanpierre.ruvi.util.formatoDistancia
+import com.jeanpierre.ruvi.util.formatoSoles
 
 @Composable
 fun PantallaPrincipal(
@@ -38,55 +55,159 @@ fun PantallaPrincipal(
     onAjustes: () -> Unit
 ) {
     var filtros by remember { mutableStateOf(TipoTransporte.entries.toSet()) }
-
-    val visibles = remember(rutas, filtros) {
-        rutas
-            .filter { TipoTransporte.desde(it.tipo) in filtros }
-            .map { RutaMapa(it.id, it.nombre, it.tipo, cargarPuntos(it.id)) }
+    var rutaSeleccionada by remember { mutableStateOf<String?>(null) }
+    var altoFiltros by remember { mutableIntStateOf(0) }
+    var altoAcciones by remember { mutableIntStateOf(0) }
+    val densidad = LocalDensity.current
+    val mapaDisponible = motorMapaDisponible()
+    val rutasMapa = remember(rutas) {
+        rutas.map { RutaMapa(it.id, it.nombre, it.tipo, cargarPuntos(it.id)) }
+    }
+    val visibles = remember(rutasMapa, filtros) {
+        rutasMapa.filter { TipoTransporte.desde(it.tipo) in filtros }
     }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            "Ruvi",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        )
+    Box(Modifier.fillMaxSize()) {
+        if (mapaDisponible) {
+            MapaRutas(
+                rutas = visibles,
+                oscuro = oscuro,
+                modifier = Modifier.fillMaxSize(),
+                insets = with(densidad) {
+                    PaddingValues(top = altoFiltros.toDp(), bottom = altoAcciones.toDp())
+                },
+                onRutaClick = { rutaSeleccionada = it }
+            )
+        } else {
+            RutaCanvas(
+                puntos = visibles.firstOrNull()?.puntos.orEmpty(),
+                modifier = Modifier.fillMaxSize().padding(
+                    top = with(densidad) { altoFiltros.toDp() },
+                    bottom = with(densidad) { altoAcciones.toDp() }
+                )
+            )
+        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.normal),
-            horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
+        FlowRow(
+            modifier = Modifier.align(Alignment.TopCenter)
+                .onSizeChanged { altoFiltros = it.height }
+                .statusBarsPadding()
+                .padding(horizontal = Espacio.corto, vertical = Espacio.corto),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
         ) {
             TipoTransporte.entries.forEach { tipo ->
-                FilterChip(
-                    selected = tipo in filtros,
-                    onClick = {
-                        filtros = if (tipo in filtros) filtros - tipo else filtros + tipo
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    leadingIcon = { IconoTransporte(tipo, tipo.color(oscuro)) },
-                    label = { Text(tipo.etiqueta) }
-                )
+                val seleccionado = tipo in filtros
+                val colores = MaterialTheme.colorScheme
+                val colorTipo = tipo.color(oscuro)
+                Surface(
+                    selected = seleccionado,
+                    onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo },
+                    shape = MaterialTheme.shapes.large,
+                    color = if (seleccionado) colores.surfaceContainerHighest else colores.surface,
+                    border = BorderStroke(
+                        if (seleccionado) 2.dp else 1.dp,
+                        if (seleccionado) colorTipo else colores.outline
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = Espacio.corto),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
+                    ) {
+                        IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant)
+                        Text(tipo.etiqueta, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
-            if (motorMapaDisponible()) {
-                MapaRutas(visibles, oscuro, Modifier.fillMaxSize(), onRutaClick)
-            } else {
-                RutaCanvas(
-                    puntos = visibles.firstOrNull()?.puntos ?: emptyList(),
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .onSizeChanged { altoAcciones = it.height }
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            Button(onClick = onGrabar, modifier = Modifier.weight(1f)) { Text("Grabar") }
-            OutlinedButton(onClick = onAportes, modifier = Modifier.weight(1f)) { Text("Mis aportes") }
-            OutlinedButton(onClick = onAjustes, modifier = Modifier.weight(1f)) { Text("Ajustes") }
+            Button(
+                onClick = onGrabar,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.normal)
+                    .heightIn(min = 60.dp)
+            ) {
+                Text("Grabar", style = MaterialTheme.typography.titleMedium)
+            }
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = Espacio.corto),
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
+                ) {
+                    AccesoPrincipal("Mis aportes", onAportes, Modifier.weight(1f))
+                    AccesoPrincipal("Ajustes", onAjustes, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    rutas.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
+        ResumenRutaEnMapa(
+            ruta = ruta,
+            oscuro = oscuro,
+            onCerrar = { rutaSeleccionada = null },
+            onDetalle = {
+                rutaSeleccionada = null
+                onRutaClick(ruta.id)
+            }
+        )
+    }
+}
+
+@Composable
+private fun AccesoPrincipal(etiqueta: String, onClick: () -> Unit, modifier: Modifier) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 52.dp),
+        contentPadding = PaddingValues(horizontal = Espacio.minimo)
+    ) {
+        Text(etiqueta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ResumenRutaEnMapa(
+    ruta: RutaResumen,
+    oscuro: Boolean,
+    onCerrar: () -> Unit,
+    onDetalle: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onCerrar,
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = Espacio.normal)
+                .padding(bottom = Espacio.amplio),
+            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
+        ) {
+            Text(ruta.nombre, style = MaterialTheme.typography.headlineSmall)
+            TipoTransporte.desde(ruta.tipo)?.let { tipo ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconoTransporte(tipo, tipo.color(oscuro))
+                    Text(tipo.etiqueta, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            val tarifa = if (ruta.tarifa == 0.0) "Sin tarifa" else formatoSoles(ruta.tarifa)
+            Text("$tarifa · ${formatoDistancia(ruta.distanciaM)}", style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = onDetalle, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("Ver detalle")
+            }
         }
     }
 }

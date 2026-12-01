@@ -1,17 +1,24 @@
 package com.jeanpierre.ruvi.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jeanpierre.ruvi.domain.PuntoGps
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.format
+import org.maplibre.compose.expressions.dsl.span
+import org.maplibre.compose.expressions.value.SymbolPlacement
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.overlay.MapOverlay
@@ -36,6 +43,7 @@ fun MapaRutas(
     rutas: List<RutaMapa>,
     oscuro: Boolean,
     modifier: Modifier = Modifier,
+    insets: PaddingValues = PaddingValues(0.dp),
     onRutaClick: (String) -> Unit
 ) {
     val conLinea = rutas.filter { it.puntos.size >= 2 }
@@ -52,6 +60,8 @@ fun MapaRutas(
         }
     }
 
+    val colorEtiqueta = MaterialTheme.colorScheme.onSurface
+    val bordeEtiqueta = MaterialTheme.colorScheme.surface
     val estado = rememberMapState(
         baseStyle = BaseStyle.Uri(urlEstilo(oscuro)),
         initialCameraPosition = CameraPosition(center = centro, zoom = 12.0)
@@ -79,11 +89,27 @@ fun MapaRutas(
                         ClickResult.Consume
                     }
                 )
+                SymbolLayer(
+                    id = "nombre-${ruta.id}",
+                    source = fuente,
+                    placement = const(SymbolPlacement.LineCenter),
+                    textField = format(span(const(ruta.nombre))),
+                    textFont = const(listOf("Noto Sans Regular")),
+                    textSize = const(14.sp),
+                    textColor = const(colorEtiqueta),
+                    textHaloColor = const(bordeEtiqueta),
+                    textHaloWidth = const(2.dp),
+                    hitPadding = 8.dp,
+                    onClick = {
+                        onRutaClick(ruta.id)
+                        ClickResult.Consume
+                    }
+                )
             }
         }
     }
 
-    LaunchedEffect(conLinea.map { it.id }) {
+    LaunchedEffect(todosLosPuntos, insets) {
         val caja = cajaDe(todosLosPuntos)
         if (caja != null) {
             estado.fitCameraToBounds(
@@ -95,7 +121,12 @@ fun MapaRutas(
         }
     }
 
-    MaplibreMap(state = estado, modifier = modifier, interactions = InteraccionesMapa2D) {
+    MaplibreMap(
+        state = estado,
+        modifier = modifier,
+        viewportInsets = insets,
+        interactions = InteraccionesMapa2D
+    ) {
         include(MapOverlay.AttributionOnly)
     }
 }
