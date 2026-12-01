@@ -39,6 +39,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.ktor.okhttp)
             runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.compose.uiToolingPreview)
@@ -46,9 +47,13 @@ kotlin {
             implementation("com.google.android.gms:play-services-location:21.3.0")
         }
         iosMain.dependencies {
+            implementation(libs.ktor.darwin)
             implementation(libs.sqldelight.native.driver)
         }
         commonMain.dependencies {
+            implementation(project.dependencies.platform(libs.supabase.bom))
+            implementation(libs.supabase.auth)
+            implementation(libs.supabase.postgrest)
             implementation(libs.maplibre.compose)
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
