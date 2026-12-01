@@ -9,7 +9,11 @@ import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.RepositoriosSupabase
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.SincronizadorRutas
 import com.jeanpierre.ruvi.ui.Navegador
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class RuviApp : Application() {
     private val db by lazy { RuviDatabase(DriverFactory(this).crear()) }
@@ -24,6 +28,12 @@ class RuviApp : Application() {
     )
     private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db) }
     val authRepository get() = supabase.auth
+    val sincronizador by lazy {
+        SincronizadorRutas(
+            supabase.sincronizacion, authRepository, ConectividadAndroid(this),
+            CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        )
+    }
 
     val grabador: Grabador by lazy {
         Grabador(UbicacionProviderAndroid(this), borrador).also { it.recuperarBorrador() }

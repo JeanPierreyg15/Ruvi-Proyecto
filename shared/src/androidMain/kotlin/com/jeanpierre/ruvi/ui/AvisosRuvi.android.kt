@@ -4,60 +4,22 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.view.View
 import android.view.WindowInsetsController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import com.jeanpierre.ruvi.ConectividadAndroid
 
 @Composable
 internal actual fun sinConexion(): Boolean {
     val contexto = LocalContext.current.applicationContext
-    val gestor = remember(contexto) { contexto.getSystemService(ConnectivityManager::class.java) }
-    var desconectado by remember(gestor) { mutableStateOf(false) }
-    DisposableEffect(gestor) {
-        if (gestor == null) return@DisposableEffect onDispose {}
-
-        fun actualizar() {
-            val red = gestor.activeNetwork
-            desconectado = gestor.getNetworkCapabilities(red)
-                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true
-        }
-
-        val observador = object : ConnectivityManager.NetworkCallback() {
-            private var redPredeterminada: Network? = null
-
-            override fun onAvailable(network: Network) {
-                redPredeterminada = network
-            }
-
-            override fun onLost(network: Network) {
-                if (network == redPredeterminada) {
-                    redPredeterminada = null
-                    desconectado = true
-                }
-            }
-
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (network == redPredeterminada) {
-                    desconectado = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                }
-            }
-        }
-        gestor.registerDefaultNetworkCallback(observador)
-        actualizar()
-        onDispose { gestor.unregisterNetworkCallback(observador) }
-    }
-    return desconectado
+    val conectividad = remember(contexto) { ConectividadAndroid(contexto) }
+    return !conectividad.conectada.collectAsState(initial = true).value
 }
 
 @Composable

@@ -4,6 +4,7 @@ import com.jeanpierre.ruvi.db.ColaTrazas
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.TrabajoSincronizacion
+import com.jeanpierre.ruvi.domain.demoraReintentoMs
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonNull
@@ -11,9 +12,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.time.Clock
 
 internal class SincronizacionRepositorySupabase(
     private val db: RuviDatabase,
+    private val reloj: Clock = Clock.System,
     private val rpc: suspend (String, JsonObject) -> Unit
 ) : SincronizacionRepository {
     private val q = db.ruviQueries
@@ -62,7 +65,7 @@ internal class SincronizacionRepositorySupabase(
                 })
             }
             if (trabajo.borrar) q.eliminarTraza(trabajo.id)
-            else q.finalizarSincronizacion("sincronizado", null, trabajo.id, 0)
+            else q.finalizarSincronizacion("sincronizado", null, 0, trabajo.id, 0)
         } catch (cancelacion: CancellationException) {
             registrarError(trabajo, "Se interrumpió la sincronización.")
             throw cancelacion
@@ -95,8 +98,9 @@ internal class SincronizacionRepositorySupabase(
     }
 
     private fun registrarError(trabajo: TrabajoSincronizacion, mensaje: String) {
-        q.finalizarSincronizacion("error", mensaje, trabajo.id, if (trabajo.borrar) 1 else 0)
+        val proximo = demoraReintentoMs(trabajo.intentos + 1)?.let { reloj.now().toEpochMilliseconds() + it } ?: 0
+        q.finalizarSincronizacion("error", mensaje, proximo, trabajo.id, if (trabajo.borrar) 1 else 0)
     }
 
-    private fun ColaTrazas.trabajo() = TrabajoSincronizacion(id, borrar != 0L, intentos)
+    private fun ColaTrazas.trabajo() = TrabajoSincronizacion(id, borrar != 0L, intentos, proximo_intento_ms)
 }

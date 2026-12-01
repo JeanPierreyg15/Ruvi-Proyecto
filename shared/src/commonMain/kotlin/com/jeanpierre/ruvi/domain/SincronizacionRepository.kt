@@ -1,6 +1,11 @@
 package com.jeanpierre.ruvi.domain
 
-data class TrabajoSincronizacion(val id: String, val borrar: Boolean, val intentos: Long)
+data class TrabajoSincronizacion(
+    val id: String,
+    val borrar: Boolean,
+    val intentos: Long,
+    val proximoIntentoMs: Long
+)
 
 interface SincronizacionRepository {
     fun recuperarInterrumpidos()

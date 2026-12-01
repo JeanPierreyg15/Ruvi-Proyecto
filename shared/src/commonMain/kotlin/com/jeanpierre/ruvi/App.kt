@@ -47,6 +47,7 @@ fun App(
     repositorio: RutaRepository,
     ajustes: AjustesRepository,
     auth: AuthRepository,
+    onRevisarSincronizacion: () -> Unit,
     navegador: Navegador,
     onIniciar: () -> Unit,
     onDetener: () -> Unit,
@@ -110,6 +111,7 @@ fun App(
                 oscuro = oscuro,
                 onGuardar = { destino, sentido ->
                     repositorio.guardar(pendiente, destino, sentido)
+                    onRevisarSincronizacion()
                     grabador.pendiente = null
                     rutas = repositorio.listar()
                 },

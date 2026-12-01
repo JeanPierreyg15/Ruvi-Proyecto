@@ -46,12 +46,18 @@ class MainActivity : ComponentActivity() {
                 repositorio = app.repositorio,
                 ajustes = app.ajustes,
                 auth = app.authRepository,
+                onRevisarSincronizacion = app.sincronizador::solicitarRevision,
                 navegador = app.navegador,
                 onIniciar = { launcher.launch(permisosNecesarios()) },
                 onDetener = { detenerServicio() },
                 onAbrirAjustesBateria = { abrirAjustesBateria() }
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as RuviApp).sincronizador.solicitarRevision()
     }
 
     private fun permisosNecesarios(): Array<String> {
