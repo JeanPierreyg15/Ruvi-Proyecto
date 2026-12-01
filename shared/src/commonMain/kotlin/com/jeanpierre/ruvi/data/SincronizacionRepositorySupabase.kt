@@ -6,7 +6,6 @@ import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.TrabajoSincronizacion
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,6 +17,7 @@ internal class SincronizacionRepositorySupabase(
     private val rpc: suspend (String, JsonObject) -> Unit
 ) : SincronizacionRepository {
     private val q = db.ruviQueries
+    private val rutas = RutaRepository(db)
 
     override fun recuperarInterrumpidos() {
         q.recuperarSincronizacion()
@@ -58,9 +58,7 @@ internal class SincronizacionRepositorySupabase(
                     put("p_sentido", traza.sentido?.let(::JsonPrimitive) ?: JsonNull)
                     put("p_distancia_m", traza.distancia_m)
                     put("p_duracion_s", traza.duracion_s)
-                    put("p_puntos", JsonArray(q.puntosDeTraza(traza.id).executeAsList().map {
-                        JsonArray(listOf(JsonPrimitive(it.lon), JsonPrimitive(it.lat)))
-                    }))
+                    put("p_puntos", geometriaParaSubir(rutas.puntos(traza.id)))
                 })
             }
             if (trabajo.borrar) q.eliminarTraza(trabajo.id)
