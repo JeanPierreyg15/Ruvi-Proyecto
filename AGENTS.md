@@ -21,7 +21,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 3. **Código compartido en `commonMain`.** Todo lo que no sea estrictamente de plataforma va en `shared/src/commonMain`. Lo específico de Android va en `androidMain` o `androidApp`, detrás de interfaces o `expect/actual`.
 4. **No tocar `iosApp/` ni `iosMain/`** salvo que se pida. El desarrollo es en Windows y iOS no se puede compilar aquí. Mantén los `actual` de iOS coherentes con los de Android cuando agregues un `expect`, pero no puedes verificarlos.
 5. **Verifica las APIs contra la documentación oficial** antes de usar una librería. En este proyecto ya hubo fallos por usar APIs desactualizadas (ver sección 5). Si no estás seguro de un nombre o firma, consulta la documentación y no lo inventes.
-6. **No subas secretos.** `local.properties` está ignorado por git. La URL y la `anon key` de Supabase pueden ir en la app. La `service_role key` **nunca** va al repositorio.
+6. **No subas credenciales.** Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` (la **publishable key**, reemplazo de la antigua anon key) en `local.properties`, ignorado por git. Sus valores no van en archivos versionados ni en logs. La clave secreta o `service_role` nunca se usa en la app.
 7. **No cambies versiones de dependencias, de Kotlin, de Compose ni de AGP** sin avisar. El IDE muestra avisos de "Project update recommended / AGP Upgrade Assistant": ignóralos.
 8. **Convenciones:** identificadores y textos de la interfaz en español, como el código existente (`PuntoGps`, `Grabador`, `RutaRepository`). Package base: `com.jeanpierre.ruvi`.
 9. **Pruebas:** agrega pruebas unitarias en `commonTest` para la lógica pura (distancias, filtros, algoritmos).
@@ -172,6 +172,8 @@ Revisión manual pendiente en el emulador:
 - **U9:** probar las tres pestañas y volver desde Grabar y Detalle con el botón del sistema. En Mapa, desactivar un filtro y comparar claro/oscuro a igual zoom; comprobar que logo, créditos y Grabar se vean completos y que los enlaces de atribución abran. En Mis rutas, comprobar la fecha corta, el indicador de apertura y el estado vacío. Con TalkBack, recorrer los controles y probar los filtros.
 
 ### Fase B: backend con Supabase
+
+**B0. Configuración local (implementada).** Android lee la URL y la publishable key de `local.properties` mediante `BuildConfig`; `RuviApp` las entrega a `ConfiguracionSupabase` en código común. Si falta un valor, la configuración no está disponible y la app local funciona igual. `local.properties.example` tiene las propiedades vacías.
 
 **B1. Proyecto y esquema.** Crear la carpeta `supabase/migrations/` (con Supabase CLI: `supabase init`) y escribir las migraciones SQL.
 - Habilitar PostGIS.

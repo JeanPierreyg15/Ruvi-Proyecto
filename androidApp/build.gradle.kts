@@ -1,9 +1,24 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
 }
+
+val propiedadesLocales = Properties().apply {
+    val archivo = rootProject.file("local.properties")
+    if (archivo.isFile) archivo.inputStream().use { load(it) }
+}
+
+fun literalBuildConfig(valor: String): String = "\"" + valor
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+    .replace("\r", "\\r")
+    .replace("\n", "\\n")
+    .replace("\t", "\\t")
+    .replace("\b", "\\b")
+    .replace("\u000c", "\\f") + "\""
 
 kotlin {
     compilerOptions {
@@ -29,6 +44,14 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        val url = propiedadesLocales.getProperty("SUPABASE_URL", "").trim()
+        val clave = propiedadesLocales.getProperty("SUPABASE_PUBLISHABLE_KEY", "").trim()
+        buildConfigField("String", "SUPABASE_URL", literalBuildConfig(url))
+        // Evita empaquetar una clave privada pegada por error en esta propiedad.
+        buildConfigField(
+            "String", "SUPABASE_PUBLISHABLE_KEY",
+            literalBuildConfig(clave.takeIf { it.startsWith("sb_publishable_") }.orEmpty())
+        )
     }
     packaging {
         resources {
@@ -50,5 +73,6 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
