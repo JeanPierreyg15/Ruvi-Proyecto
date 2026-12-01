@@ -39,12 +39,15 @@ internal fun estadoVisible(estado: String): String = when (estado) {
     else -> "Estado desconocido"
 }
 
-internal fun fechaRuta(tiempoMs: Long): String {
+private val MesesCortos = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+internal fun fechaRuta(tiempoMs: Long, corta: Boolean = false): String {
     if (tiempoMs <= 0L) return "Fecha no disponible"
     // Los recorridos de Ica usan la fecha de Perú (UTC−05:00).
     val fecha = Instant.fromEpochMilliseconds(tiempoMs - 5 * 60 * 60 * 1000L).toString()
         .substringBefore('T').split('-')
-    return "${fecha[2]}/${fecha[1]}/${fecha[0]}"
+    val (anio, mes, dia) = fecha
+    return if (corta) "${dia.toInt()} ${MesesCortos[mes.toInt() - 1]}" else "$dia/$mes/$anio"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
