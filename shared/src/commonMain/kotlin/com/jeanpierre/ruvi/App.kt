@@ -58,8 +58,15 @@ fun App(
 
         val pendiente = grabador.pendiente
         if (pendiente != null) {
+            val sugerencia = remember(pendiente.id, rutas) {
+                val nombres = rutas.map { it.nombre.trim().lowercase() }.toSet()
+                generateSequence(1) { it + 1 }.map { "Línea $it" }
+                    .first { it.lowercase() !in nombres }
+            }
             FormularioRuta(
                 ruta = pendiente,
+                nombreSugerido = sugerencia,
+                oscuro = oscuro,
                 onGuardar = { nombre, tipo, tarifa ->
                     repositorio.guardar(
                         pendiente,
