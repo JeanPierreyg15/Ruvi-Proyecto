@@ -102,18 +102,31 @@ fun PantallaPrincipal(
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
             if (desconectado) AvisoSinConexion()
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp
             ) {
-                TipoTransporte.entries.forEach { tipo ->
-                    val seleccionado = tipo in filtros
-                    FiltroTransporte(
-                        tipo = tipo,
-                        oscuro = oscuro,
-                        seleccionado = seleccionado,
-                        onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo }
-                    )
+                Column(
+                    modifier = Modifier.padding(Espacio.corto),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+                ) {
+                    Text("Toca un tipo para mostrarlo u ocultarlo", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+                    ) {
+                        TipoTransporte.entries.forEach { tipo ->
+                            val seleccionado = tipo in filtros
+                            FiltroTransporte(
+                                tipo = tipo,
+                                oscuro = oscuro,
+                                seleccionado = seleccionado,
+                                onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -157,11 +170,9 @@ private fun FiltroTransporte(
         selected = seleccionado,
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        color = if (seleccionado) colores.surfaceContainerHighest else colores.surface,
-        border = BorderStroke(
-            if (seleccionado) 2.dp else 1.dp,
-            if (seleccionado) colorTipo else colores.outline
-        )
+        color = if (seleccionado) colores.secondaryContainer else colores.surface,
+        contentColor = if (seleccionado) colores.onSecondaryContainer else colores.onSurface,
+        border = if (seleccionado) null else BorderStroke(1.dp, colores.outline)
     ) {
         Row(
             modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = Espacio.corto),
