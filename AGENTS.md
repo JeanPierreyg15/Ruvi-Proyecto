@@ -192,11 +192,13 @@ Revisión manual pendiente en el emulador:
 
 **B2. Refactor del modelo local (implementado).** `Linea`, `Traza` y `Voto` usan UUID generados en el cliente; trazas y votos conservan su estado de sincronización. Al guardar se puede buscar y filtrar líneas locales o crear una nueva. Si los dos extremos están a menos de 150 m de una misma traza local, se preselecciona esa línea y se muestran ambos recorridos a la misma escala. Los nombres parecidos del mismo tipo generan un aviso, no bloquean. La quinta migración agrega `sentido` a `trazas` y a la RPC de Supabase; usuarios autenticados pueden aportar trazas a líneas ajenas con su propio `usuario_id`, pero solo el creador edita una línea.
 
-**Reinstalación B2:** desinstala la versión anterior del emulador antes de instalar este APK. No hay migración SQLite para esta versión de desarrollo; se borrarán los datos locales. **Deuda conocida:** sin conexión solo se ofrecen líneas de la base local; se aceptan posibles duplicados hasta que haya sincronización y un modo de conciliarlos.
+**Reinstalación B2:** si el emulador todavía tiene una versión anterior a B2, desinstálala antes de instalar B2 o posterior. No hay migración SQLite desde el esquema anterior: se borrarán los datos locales. Si ya tienes B2, instala B3 encima. **Deuda conocida:** sin conexión solo se ofrecen líneas de la base local; se aceptan posibles duplicados hasta que haya sincronización y un modo de conciliarlos.
 
 **B3. Autenticación por correo (implementada en Android).** Pantallas de inicio de sesión y registro con validación, manejo de confirmación por correo, acceso diferido y cierre de sesión. Las pantallas locales no requieren cuenta. No hay Google ni intercambio de datos de rutas en esta fase.
 
-Prueba manual de B3 (instalar encima de B2; no cambió el esquema local):
+**Verificación de B3:** `:androidApp:assembleDebug` y `:shared:testAndroidHostTest` pasaron; **20 pruebas** en total, incluidas 4 de validación de acceso. Los cinco commits van de `8b6fc4b` (dependencias) a `f4fde40` (pruebas y documentación). Falta confirmar el flujo completo contra el proyecto de Supabase desde el emulador.
+
+Prueba manual de B3 (no requiere cambios de esquema):
 1. En modo invitado, abre el mapa y graba y guarda un recorrido. No debe aparecer el acceso automáticamente. Desde el detalle pulsa «Subir ruta» y comprueba el aviso de acceso. Sal con Atrás y revisa que el recorrido siga ahí.
 2. Vuelve a «Subir ruta → Crear una cuenta». Prueba primero un correo inválido y una contraseña de 7 caracteres; después, usa un correo de prueba válido y una contraseña de al menos 8. Si el proyecto exige confirmación, abre el enlace del correo, vuelve a Ruvi e inicia sesión. Si no la exige, el registro inicia la sesión directamente.
 3. En Supabase, comprueba **Authentication → Users** y luego **Table Editor → perfiles**: el correo debe aparecer en Users y el UUID debe coincidir con `perfiles.id`. En el perfil no se copia el correo.
