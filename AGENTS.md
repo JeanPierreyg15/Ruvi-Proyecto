@@ -17,7 +17,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 ## 2. Reglas de trabajo
 
 1. **Pasos pequeños.** Una tarea por vez, un commit por tarea, con mensaje claro en español.
-2. **El build debe pasar siempre.** Antes de dar una tarea por terminada ejecuta `gradlew.bat :androidApp:assembleDebug` (el entorno es Windows) y corrige los errores.
+2. **El build y las pruebas de Android deben pasar.** Antes de cerrar una tarea ejecuta `gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest` en Windows y corrige los errores.
 3. **Código compartido en `commonMain`.** Todo lo que no sea estrictamente de plataforma va en `shared/src/commonMain`. Lo específico de Android va en `androidMain` o `androidApp`, detrás de interfaces o `expect/actual`.
 4. **No tocar `iosApp/` ni `iosMain/`** salvo que se pida. El desarrollo es en Windows y iOS no se puede compilar aquí. Mantén los `actual` de iOS coherentes con los de Android cuando agregues un `expect`, pero no puedes verificarlos.
 5. **Verifica las APIs contra la documentación oficial** antes de usar una librería. En este proyecto ya hubo fallos por usar APIs desactualizadas (ver sección 5). Si no estás seguro de un nombre o firma, consulta la documentación y no lo inventes.
@@ -35,7 +35,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 
 | Capa | Tecnología | Estado |
 |---|---|---|
-| UI | Compose Multiplatform + Material 3 | En uso |
+| UI | Compose Multiplatform + Material 3 | En uso con el sistema visual Ruvi (Fase U) |
 | Base local | SQLDelight 2.4.1 | En uso |
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
@@ -67,7 +67,7 @@ ui/
   FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre sugerido y tarifa
   DetalleRuta.kt       mapa o Canvas, estadísticas y borrado con confirmación
   MapaRuta.kt          mapa de una ruta con cámara ajustada y botón 2D/3D
-  MapaRutas.kt         mapa principal: todas las rutas, clic para abrir el detalle
+  MapaRutas.kt         mapa principal: trazas con nombre; tocar una abre el resumen
   MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
   MapaComun.kt         estilos/colores por tema y tipo, caja de bounds
   MotorMapa.kt         expect fun motorMapaDisponible()
@@ -84,21 +84,22 @@ util/
   Formato.kt           formatoSoles, formatoDuracion, formatoDistancia
   FiltroGps.kt         precisión, saltos > 40 m/s y reanclaje
   Simplificacion.kt    Douglas-Peucker (simplificarRuta)
-App.kt                 tema + navegación + diálogo de guardado
+App.kt                 tema, navegación, bienvenida y hoja de guardado
 sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
 ```
 
 `androidMain` (en `shared`): `UbicacionProviderAndroid.kt`, `DriverFactory.android.kt`, `ui/MotorMapa.android.kt` (carga `libmaplibre-native-c.so`).
+`ui/AvisosRuvi.android.kt` observa la conectividad y consulta los permisos para la interfaz; también ajusta el contraste de las barras del sistema.
 `iosMain`: `DriverFactory.ios.kt` y `ui/MotorMapa.ios.kt` (no verificados; `MainViewController.kt` sigue llamando `App()` sin argumentos, desajuste previo que no afecta el build de Android).
-`androidApp`: `RuviApp.kt` (Application; dueña de `Grabador`, `RutaRepository`, `AjustesRepository` y `Navegador`), `MainActivity.kt` (permisos, servicio, botón atrás y ajustes de batería), `GrabacionService.kt` (servicio en primer plano), `AndroidManifest.xml`.
+`androidApp`: `RuviApp.kt` (Application; dueña de `Grabador`, `RutaRepository`, `AjustesRepository` y `Navegador`), `MainActivity.kt` (permisos, servicio, botón atrás y ajustes de batería), `GrabacionService.kt` (servicio en primer plano), `AndroidManifest.xml` y `src/main/res/` (ícono y pantalla de arranque).
 
 Flujo actual:
 1. Al arrancar, `Grabador` intenta recuperar un borrador de `BorradorPunto`; si hay al menos 2 puntos, deja la ruta en `pendiente` y `App.kt` muestra `FormularioRuta`.
-2. El usuario pulsa Iniciar, se piden permisos (ubicación y notificaciones en Android 13 o superior) y se inicia `GrabacionService`.
+2. Al pulsar Iniciar, si faltan permisos, Ruvi explica primero para qué sirven. Al continuar, Android solicita ubicación y, desde Android 13, notificaciones. Con ubicación precisa concedida se inicia `GrabacionService`.
 3. El servicio inicia el `Grabador`; cada punto pasa por `FiltroGps` (precisión y velocidad) y se guarda en `BorradorPunto`.
 4. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
 5. Al guardar, `RutaRepository.guardar` simplifica la traza (Douglas-Peucker), recalcula distancia/duración y persiste ruta y puntos con `estado_sync = 'pendiente'`.
-6. `PantallaPrincipal` muestra todas las rutas en el mapa con filtro por tipo; "Mis aportes" las lista; tocar una abre `DetalleRuta` (mapa o Canvas).
+6. En Principal, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis aportes se puede abrir directamente el detalle.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
@@ -152,12 +153,19 @@ La Fase A funciona en el emulador según la verificación del autor. Las instala
 
 ### Fase U: UX/UI en Android (implementada)
 
+Diseñada para usar Ruvi de pie, con una mano y bajo el sol: controles táctiles de al menos 48 dp, texto que escala y estados que se distinguen por texto o ícono además del color.
+
 - **U1–U2:** sistema visual Ruvi en `ui/tema/`, íconos y colores por tipo, estilos de mapa 2D/3D, trazas con borde y atribución compacta.
 - **U3–U4:** Principal de borde a borde con filtros, nombres y hoja de resumen; Grabar con cronómetro, distancia, señal GPS y control grande al pie.
 - **U5–U7:** hoja de guardado con vista previa, tarifas rápidas y validación de concordancia entre nombre y tipo; tarjetas de aportes; detalle con estadísticas y confirmación de borrado.
 - **U8:** Ajustes por secciones, explicación previa a los permisos, aviso sin conexión en Principal y Grabar, ícono y pantalla de arranque Android, adaptación a texto grande y etiquetas de accesibilidad.
 
-Verificación: `:androidApp:assembleDebug` y `:shared:testAndroidHostTest`. U1–U4 cuentan con visto bueno del autor; queda la revisión visual de U5–U8 (hojas, tarjetas, borrado, primer arranque, modo avión y texto grande con TalkBack). En U no se modifica el esquema, los repositorios ni la grabación; se puede instalar encima conservando las rutas.
+Verificación: compilación de Android exitosa y **9 pruebas aprobadas** en `:shared:testAndroidHostTest`. U1–U4 cuentan con visto bueno del autor. El APK de depuración está en `androidApp/build/outputs/apk/debug/androidApp-debug.apk` y se puede instalar encima conservando las rutas. La fase no cambió el esquema, los repositorios ni la lógica de grabación.
+
+Revisión manual pendiente en el emulador:
+- **U5:** detener una grabación, revisar la vista previa y las tarifas, y confirmar que «Micro 3» no se puede guardar como Combi.
+- **U6–U7:** revisar «Sin tarifa» y «Solo en este teléfono» en Mis aportes; abrir el detalle y cancelar un borrado sin perder la ruta.
+- **U8:** con permisos aún sin conceder, comprobar que la bienvenida aparezca antes del diálogo del sistema. Activar y desactivar modo avión con Wi‑Fi apagado para revisar el aviso. Revisar el arranque en frío, el contraste en ambos temas y la navegación con texto grande y TalkBack.
 
 ### Fase B: backend con Supabase
 
