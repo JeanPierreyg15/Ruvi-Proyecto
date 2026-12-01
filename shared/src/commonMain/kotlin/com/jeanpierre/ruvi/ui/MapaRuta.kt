@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.PuntoGps
 import org.maplibre.compose.camera.CameraFit
@@ -98,6 +100,9 @@ fun MapaRuta(
         Button(
             onClick = { tresD = !tresD },
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).heightIn(min = 48.dp)
+                .semantics {
+                    contentDescription = if (tresD) "Ver mapa en dos dimensiones" else "Ver mapa en tres dimensiones"
+                }
         ) {
             Text(if (tresD) "2D" else "3D")
         }

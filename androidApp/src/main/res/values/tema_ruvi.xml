@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ruvi_marca_base">#005652</color>
+    <color name="ruvi_arranque_fondo">#F7FAF9</color>
+    <style name="TemaRuviBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/ruvi_marca_base</item>
+    </style>
+    <style name="TemaRuviAndroid" parent="TemaRuviBase">
+        <item name="android:windowBackground">@drawable/ruvi_arranque</item>
+    </style>
+</resources>

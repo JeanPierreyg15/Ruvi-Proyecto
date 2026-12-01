@@ -32,6 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.PuntoGps
@@ -44,6 +48,7 @@ import kotlinx.coroutines.delay
 fun PantallaGrabar(
     grabador: Grabador,
     oscuro: Boolean,
+    desconectado: Boolean,
     inicioGrabacionMs: Long?,
     onIniciar: () -> Unit,
     onDetener: () -> Unit,
@@ -78,12 +83,16 @@ fun PantallaGrabar(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Espacio.corto)
             ) {
+                if (desconectado) AvisoSinConexion()
                 PanelGrabacion(grabando, inicioGrabacionMs, puntos.lastOrNull(), distancia, metricasEnColumna)
 
                 val altoMapa = if (contenidoDesplazable) Modifier.height(240.dp) else Modifier.weight(1f)
                 Box(Modifier.fillMaxWidth().then(altoMapa).clip(MaterialTheme.shapes.large)) {
                     if (motorMapaDisponible()) {
-                        MapaGrabacion(puntos, grabando, oscuro, Modifier.fillMaxSize())
+                        MapaGrabacion(
+                            puntos, grabando, oscuro,
+                            Modifier.fillMaxSize().semantics { contentDescription = "Mapa del recorrido en vivo" }
+                        )
                     } else {
                         RutaCanvas(puntos, Modifier.fillMaxSize())
                     }
@@ -167,6 +176,7 @@ private fun PanelGrabacion(
                 }
             }
             Row(
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
                 verticalAlignment = Alignment.CenterVertically
             ) {

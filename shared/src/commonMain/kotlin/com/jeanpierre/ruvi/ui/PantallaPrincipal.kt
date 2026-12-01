@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -34,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
@@ -47,6 +54,7 @@ import com.jeanpierre.ruvi.util.formatoDistancia
 fun PantallaPrincipal(
     rutas: List<RutaResumen>,
     oscuro: Boolean,
+    desconectado: Boolean,
     cargarPuntos: (String) -> List<PuntoGps>,
     onRutaClick: (String) -> Unit,
     onGrabar: () -> Unit,
@@ -71,7 +79,9 @@ fun PantallaPrincipal(
             MapaRutas(
                 rutas = visibles,
                 oscuro = oscuro,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().semantics {
+                    contentDescription = "Mapa de rutas. También puedes abrirlas desde Mis aportes."
+                },
                 insets = with(densidad) {
                     PaddingValues(top = altoFiltros.toDp(), bottom = altoAcciones.toDp())
                 },
@@ -87,36 +97,28 @@ fun PantallaPrincipal(
             )
         }
 
-        FlowRow(
+        Column(
             modifier = Modifier.align(Alignment.TopCenter)
                 .onSizeChanged { altoFiltros = it.height }
                 .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = Espacio.corto, vertical = Espacio.corto),
-            horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            TipoTransporte.entries.forEach { tipo ->
-                val seleccionado = tipo in filtros
-                val colores = MaterialTheme.colorScheme
-                val colorTipo = tipo.color(oscuro)
-                Surface(
-                    selected = seleccionado,
-                    onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo },
-                    shape = MaterialTheme.shapes.large,
-                    color = if (seleccionado) colores.surfaceContainerHighest else colores.surface,
-                    border = BorderStroke(
-                        if (seleccionado) 2.dp else 1.dp,
-                        if (seleccionado) colorTipo else colores.outline
+            if (desconectado) AvisoSinConexion()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+            ) {
+                TipoTransporte.entries.forEach { tipo ->
+                    val seleccionado = tipo in filtros
+                    FiltroTransporte(
+                        tipo = tipo,
+                        oscuro = oscuro,
+                        seleccionado = seleccionado,
+                        onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo }
                     )
-                ) {
-                    Row(
-                        modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = Espacio.corto),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
-                    ) {
-                        IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant)
-                        Text(tipo.etiqueta, style = MaterialTheme.typography.labelLarge)
-                    }
                 }
             }
         }
@@ -124,6 +126,7 @@ fun PantallaPrincipal(
         Column(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .onSizeChanged { altoAcciones = it.height }
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
@@ -157,6 +160,36 @@ fun PantallaPrincipal(
                 onRutaClick(ruta.id)
             }
         )
+    }
+}
+
+@Composable
+private fun FiltroTransporte(
+    tipo: TipoTransporte,
+    oscuro: Boolean,
+    seleccionado: Boolean,
+    onClick: () -> Unit
+) {
+    val colores = MaterialTheme.colorScheme
+    val colorTipo = tipo.color(oscuro)
+    Surface(
+        selected = seleccionado,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = if (seleccionado) colores.surfaceContainerHighest else colores.surface,
+        border = BorderStroke(
+            if (seleccionado) 2.dp else 1.dp,
+            if (seleccionado) colorTipo else colores.outline
+        )
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = Espacio.corto),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
+        ) {
+            IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant)
+            Text(tipo.etiqueta, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

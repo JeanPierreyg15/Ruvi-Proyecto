@@ -1,13 +1,16 @@
 package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.Ruta
@@ -90,22 +94,7 @@ fun FormularioRuta(
             }
             Text(formatoDistancia(ruta.distanciaM), style = MaterialTheme.typography.titleMedium)
             Text("Tipo de transporte", style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                TipoTransporte.entries.forEachIndexed { indice, opcion ->
-                    SegmentedButton(
-                        selected = tipo == opcion,
-                        onClick = { tipo = opcion },
-                        shape = SegmentedButtonDefaults.itemShape(indice, TipoTransporte.entries.size),
-                        modifier = Modifier.heightIn(min = 56.dp),
-                        icon = {}
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconoTransporte(opcion, opcion.color(oscuro))
-                            Text(opcion.etiqueta, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-            }
+            SelectorTipo(tipo, oscuro) { tipo = it }
             OutlinedTextField(
                 value = nombre,
                 onValueChange = { nombre = it },
@@ -164,10 +153,62 @@ fun FormularioRuta(
                 title = { Text("¿Descartar la grabación?") },
                 text = { Text("El recorrido grabado se borrará.") },
                 dismissButton = {
-                    TextButton(onClick = { confirmarDescarte = false }) { Text("Seguir editando") }
+                    TextButton(
+                        onClick = { confirmarDescarte = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Seguir editando") }
                 },
-                confirmButton = { TextButton(onClick = onDescartar) { Text("Descartar") } }
+                confirmButton = {
+                    TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Descartar")
+                    }
+                },
             )
+        }
+    }
+}
+
+@Composable
+private fun SelectorTipo(tipo: TipoTransporte, oscuro: Boolean, onElegir: (TipoTransporte) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 288.dp || LocalDensity.current.fontScale >= 1.5f) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Espacio.minimo)) {
+                TipoTransporte.entries.forEach { opcion ->
+                    Surface(
+                        selected = tipo == opcion,
+                        onClick = { onElegir(opcion) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (tipo == opcion) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Espacio.normal),
+                            horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconoTransporte(opcion, opcion.color(oscuro))
+                            Text(opcion.etiqueta)
+                        }
+                    }
+                }
+            }
+        } else {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                TipoTransporte.entries.forEachIndexed { indice, opcion ->
+                    SegmentedButton(
+                        selected = tipo == opcion,
+                        onClick = { onElegir(opcion) },
+                        shape = SegmentedButtonDefaults.itemShape(indice, TipoTransporte.entries.size),
+                        modifier = Modifier.heightIn(min = 56.dp),
+                        icon = {}
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconoTransporte(opcion, opcion.color(oscuro))
+                            Text(opcion.etiqueta, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
         }
     }
 }

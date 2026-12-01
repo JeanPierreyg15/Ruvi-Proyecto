@@ -64,18 +64,21 @@ data/
   BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
   RutaCanvas.kt        dibujo con Canvas; RESPALDO cuando el motor del mapa no carga
-  FormularioRuta.kt    diálogo post-grabación: nombre, tipo, tarifa
-  DetalleRuta.kt       detalle de una ruta (mapa o Canvas, Volver, Eliminar)
+  FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre sugerido y tarifa
+  DetalleRuta.kt       mapa o Canvas, estadísticas y borrado con confirmación
   MapaRuta.kt          mapa de una ruta con cámara ajustada y botón 2D/3D
   MapaRutas.kt         mapa principal: todas las rutas, clic para abrir el detalle
   MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
   MapaComun.kt         estilos/colores por tema y tipo, caja de bounds
   MotorMapa.kt         expect fun motorMapaDisponible()
   Navegador.kt         pila de navegación y sealed interface Pantalla
-  PantallaPrincipal.kt mapa + filtros por tipo + accesos
-  PantallaGrabar.kt    controles de grabación y mapa en vivo
-  PantallaMisAportes.kt lista de rutas guardadas
-  PantallaAjustes.kt   tema y aviso de optimización de batería
+  PantallaPrincipal.kt mapa a pantalla completa, filtros flotantes y resumen de ruta
+  PantallaGrabar.kt    cronómetro, distancia, calidad del GPS y mapa en vivo
+  PantallaMisAportes.kt tarjetas de rutas locales y acción cuando la lista está vacía
+  PantallaAjustes.kt   tarjetas de Apariencia y Batería
+  PresentacionRuta.kt nombres, tarifas, fechas y estados para mostrar en pantalla
+  AvisosRuvi.kt        bienvenida antes de pedir permisos y aviso sin conexión
+  tema/                paletas Ruvi, tipografía, formas, espaciado e íconos de transporte
 util/
   Geo.kt               Haversine: distanciaMetros, distanciaTotalMetros
   Formato.kt           formatoSoles, formatoDuracion, formatoDistancia
@@ -105,7 +108,7 @@ Esquema SQLDelight actual (`Ruvi.sq`):
 - `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
 - Consultas: `insertarRuta`, `insertarPunto`, `eliminarPuntos`, `listarRutas`, `puntosDeRuta`, `eliminarRuta`, `leerPreferencia`, `guardarPreferencia`, `insertarBorradorPunto`, `listarBorrador`, `eliminarBorrador`
 
-Permisos del manifest: `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
+Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conectividad; no pide confirmación), `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
 
 ## 5. Lo aprendido (para no repetir errores)
 
@@ -121,12 +124,14 @@ Permisos del manifest: `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATI
 - **Clics en capas:** `LineLayer(onClick = { ... ClickResult.Consume })`, con `ClickResult` en `org.maplibre.compose.interaction`. Los datos se pasan con `GeoJsonData.Features(LineString(...))` y `rememberGeoJsonSource(data)`.
 - **Navegación propia:** se evitó agregar Navigation/Voyager/Decompose por no poder verificar su compatibilidad con Kotlin 2.4.21 / Compose 1.12.2. `Navegador` usa `mutableStateListOf` y `MainActivity` un `OnBackPressedCallback`. Si más adelante se adopta una librería, reemplazar solo `ui/Navegador.kt` y el callback.
 - **Tests:** con el plugin `com.android.kotlin.multiplatform.library` la tarea correcta es `gradlew.bat :shared:testAndroidHostTest`. Los reportes quedan en `shared/build/test-results/testAndroidHostTest/`.
+- **Mapas de Ruvi:** Positron en 2D claro, Dark en 2D oscuro y Liberty al activar 3D. Conserva el control de atribución de MapLibre y reserva espacio para que los controles flotantes no lo tapen.
+- **GPS en la interfaz:** el indicador toma la precisión del último punto aceptado por `Grabador` (buena hasta 15 m; regular por encima; sin señal si falta precisión reciente). No cambia los filtros ni la persistencia.
 - **iOS:** `MainViewController.kt` sigue llamando `App()` sin argumentos (desajuste previo). No afecta `:androidApp:assembleDebug`, pero habrá que actualizarlo al abordar la Fase E.
 - Los avisos amarillos del IDE (parámetros sin usar, `expect` sin verificar para iOS) no son errores.
 
 ## 6. Tareas, en orden
 
-La Fase A está completada; quedan las fases B–E. Cada tarea indica el **criterio de aceptación**. No pases a la siguiente sin cumplirlo.
+Las fases A y U están implementadas en Android; el siguiente trabajo de producto es B1 (proyecto y esquema de Supabase). No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
 
 ### Fase A: MVP local (completada)
 
@@ -143,7 +148,16 @@ Terminada y verificada con `gradlew.bat :androidApp:assembleDebug` y `gradlew.ba
 - **A9 ✅** Mapa principal con todas las rutas, colores y filtro por tipo; mapa en vivo durante la grabación.
 - **A10 ✅** Aviso de optimización de batería con acceso a los ajustes del sistema.
 
-Pendiente de verificación manual en emulador (no la cubren los tests): mapa vs. Canvas, tema en caliente, 2D/3D, botón atrás, recuperación del borrador y filtros. Desinstalar la app antes de probar por el cambio de esquema.
+La Fase A funciona en el emulador según la verificación del autor. Las instalaciones anteriores a la Fase A requieren reinstalar por el cambio de esquema.
+
+### Fase U: UX/UI en Android (implementada)
+
+- **U1–U2:** sistema visual Ruvi en `ui/tema/`, íconos y colores por tipo, estilos de mapa 2D/3D, trazas con borde y atribución compacta.
+- **U3–U4:** Principal de borde a borde con filtros, nombres y hoja de resumen; Grabar con cronómetro, distancia, señal GPS y control grande al pie.
+- **U5–U7:** hoja de guardado con vista previa, tarifas rápidas y validación de concordancia entre nombre y tipo; tarjetas de aportes; detalle con estadísticas y confirmación de borrado.
+- **U8:** Ajustes por secciones, explicación previa a los permisos, aviso sin conexión en Principal y Grabar, ícono y pantalla de arranque Android, adaptación a texto grande y etiquetas de accesibilidad.
+
+Verificación: `:androidApp:assembleDebug` y `:shared:testAndroidHostTest`. U1–U4 cuentan con visto bueno del autor; queda la revisión visual de U5–U8 (hojas, tarjetas, borrado, primer arranque, modo avión y texto grande con TalkBack). En U no se modifica el esquema, los repositorios ni la grabación; se puede instalar encima conservando las rutas.
 
 ### Fase B: backend con Supabase
 

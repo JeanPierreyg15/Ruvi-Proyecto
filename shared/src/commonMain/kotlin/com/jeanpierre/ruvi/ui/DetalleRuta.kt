@@ -106,7 +106,10 @@ fun DetalleRuta(
             title = { Text("¿Eliminar esta ruta?") },
             text = { Text("Se eliminará «$nombre» de este teléfono.") },
             dismissButton = {
-                TextButton(onClick = { confirmaEliminar = false }) { Text("Cancelar") }
+                TextButton(
+                    onClick = { confirmaEliminar = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancelar") }
             },
             confirmButton = {
                 Button(
@@ -114,6 +117,7 @@ fun DetalleRuta(
                         confirmaEliminar = false
                         onEliminar()
                     },
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = colores.error, contentColor = colores.onError)
                 ) { Text("Eliminar") }
             }
