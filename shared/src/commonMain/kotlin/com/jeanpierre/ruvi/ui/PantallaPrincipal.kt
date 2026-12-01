@@ -42,7 +42,6 @@ import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.IconoTransporte
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
-import com.jeanpierre.ruvi.util.formatoSoles
 
 @Composable
 fun PantallaPrincipal(
@@ -61,7 +60,7 @@ fun PantallaPrincipal(
     val densidad = LocalDensity.current
     val mapaDisponible = motorMapaDisponible()
     val rutasMapa = remember(rutas) {
-        rutas.map { RutaMapa(it.id, it.nombre, it.tipo, cargarPuntos(it.id)) }
+        rutas.map { RutaMapa(it.id, nombreVisible(it), it.tipo, cargarPuntos(it.id)) }
     }
     val visibles = remember(rutasMapa, filtros) {
         rutasMapa.filter { TipoTransporte.desde(it.tipo) in filtros }
@@ -193,7 +192,7 @@ private fun ResumenRutaEnMapa(
                 .padding(bottom = Espacio.amplio),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            Text(ruta.nombre, style = MaterialTheme.typography.headlineSmall)
+            Text(nombreVisible(ruta), style = MaterialTheme.typography.headlineSmall)
             TipoTransporte.desde(ruta.tipo)?.let { tipo ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
@@ -203,8 +202,10 @@ private fun ResumenRutaEnMapa(
                     Text(tipo.etiqueta, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            val tarifa = if (ruta.tarifa == 0.0) "Sin tarifa" else formatoSoles(ruta.tarifa)
-            Text("$tarifa · ${formatoDistancia(ruta.distanciaM)}", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "${tarifaVisible(ruta.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
+                style = MaterialTheme.typography.bodyLarge
+            )
             Button(onClick = onDetalle, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text("Ver detalle")
             }

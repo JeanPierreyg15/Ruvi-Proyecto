@@ -1,24 +1,46 @@
 package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconoTransporte
+import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
 import com.jeanpierre.ruvi.util.formatoDuracion
-import com.jeanpierre.ruvi.util.formatoSoles
 
 @Composable
 fun DetalleRuta(
@@ -28,27 +50,92 @@ fun DetalleRuta(
     onVolver: () -> Unit,
     onEliminar: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        TextButton(onClick = onVolver) { Text("← Volver") }
-        Text(ruta.nombre, style = MaterialTheme.typography.headlineSmall)
-        Text("${ruta.tipo.replaceFirstChar { it.uppercase() }} · ${formatoSoles(ruta.tarifa)}")
-        Text(
-            "${formatoDistancia(ruta.distanciaM)} · ${formatoDuracion(ruta.duracionS)} · " +
-                    "${puntos.size} puntos"
-        )
-        Text("Estado: ${ruta.estadoSync}")
-
-        if (puntos.size >= 2) {
-            if (motorMapaDisponible()) {
-                MapaRuta(puntos, oscuro, Modifier.fillMaxWidth().height(380.dp))
-            } else {
-                RutaCanvas(puntos, Modifier.fillMaxWidth().height(380.dp))
-            }
+    var confirmaEliminar by rememberSaveable(ruta.id) { mutableStateOf(false) }
+    val colores = MaterialTheme.colorScheme
+    val tipo = TipoTransporte.desde(ruta.tipo)
+    val nombre = nombreVisible(ruta)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Box(Modifier.padding(horizontal = Espacio.corto)) {
+            EncabezadoSecundario("Detalle de ruta", onVolver)
         }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(Espacio.normal),
+            verticalArrangement = Arrangement.spacedBy(Espacio.normal)
+        ) {
+            Text(nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
+                verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+            ) {
+                EtiquetaDetalle {
+                    if (tipo != null) IconoTransporte(tipo, tipo.color(oscuro))
+                    Text(tipo?.etiqueta ?: ruta.tipo)
+                }
+                EtiquetaDetalle { Text(tarifaVisible(ruta.tarifa)) }
+            }
+            Surface(shape = MaterialTheme.shapes.large, color = colores.surfaceContainer) {
+                Row(
+                    Modifier.fillMaxWidth().padding(Espacio.normal),
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.normal)
+                ) {
+                    EstadisticaDetalle("Distancia", formatoDistancia(ruta.distanciaM), Modifier.weight(1f))
+                    EstadisticaDetalle("Duración", formatoDuracion(ruta.duracionS), Modifier.weight(1f))
+                }
+            }
+            if (puntos.size >= 2) {
+                val marcoMapa = Modifier.fillMaxWidth().height(340.dp).clip(MaterialTheme.shapes.large)
+                if (motorMapaDisponible()) MapaRuta(puntos, oscuro, marcoMapa)
+                else RutaCanvas(puntos, marcoMapa)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                Text(fechaRuta(ruta.grabadaEn), color = colores.onSurfaceVariant)
+                Text(estadoVisible(ruta.estadoSync), color = colores.onSurfaceVariant)
+            }
+            OutlinedButton(
+                onClick = { confirmaEliminar = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error)
+            ) { Text("Eliminar ruta") }
+        }
+    }
 
-        Row { TextButton(onClick = onEliminar) { Text("Eliminar ruta") } }
+    if (confirmaEliminar) {
+        AlertDialog(
+            onDismissRequest = { confirmaEliminar = false },
+            title = { Text("¿Eliminar esta ruta?") },
+            text = { Text("Se eliminará «$nombre» de este teléfono.") },
+            dismissButton = {
+                TextButton(onClick = { confirmaEliminar = false }) { Text("Cancelar") }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmaEliminar = false
+                        onEliminar()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colores.error, contentColor = colores.onError)
+                ) { Text("Eliminar") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EtiquetaDetalle(contenido: @Composable () -> Unit) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
+            horizontalArrangement = Arrangement.spacedBy(Espacio.minimo),
+            verticalAlignment = Alignment.CenterVertically
+        ) { contenido() }
+    }
+}
+
+@Composable
+private fun EstadisticaDetalle(etiqueta: String, valor: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(etiqueta, style = MaterialTheme.typography.bodyMedium)
+        Text(valor, style = MaterialTheme.typography.titleMedium)
     }
 }
