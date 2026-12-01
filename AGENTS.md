@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Configuración Android y migraciones listas; aplicación en el proyecto, cliente y sincronización pendientes |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Migraciones aplicadas al proyecto; acceso por correo implementado en Android; sincronización pendiente |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -59,10 +59,12 @@ domain/
                        detener(), descartar(), recuperarBorrador(), distanciaM()
   BorradorGrabacion.kt interfaz para persistir el borrador de la grabación
   Tema.kt              enum Tema (SISTEMA, CLARO, OSCURO) + clave/etiqueta
+  AuthRepository.kt    contrato de autenticación y estado observable de sesión
 data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
   RutaRepository.kt    guardar (simplifica y recalcula), listar, puntos, eliminar
   VotoRepository.kt    guarda votos locales con UUID y estado pendiente; UI prevista en C2
+  AuthRepositorySupabase.kt cliente de acceso por correo con persistencia de sesión
   AjustesRepository.kt leerTema, guardarTema
   BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
@@ -80,7 +82,8 @@ ui/
   PantallaPrincipal.kt mapa a pantalla completa, filtros flotantes y resumen de ruta
   PantallaGrabar.kt    cronómetro, distancia, calidad del GPS y mapa en vivo
   PantallaMisAportes.kt tarjetas de rutas locales y acción cuando la lista está vacía
-  PantallaAjustes.kt   tarjetas de Apariencia y Batería
+  PantallaAjustes.kt   tarjetas de Cuenta, Apariencia y Batería
+  PantallaAcceso.kt    inicio de sesión y registro por correo y contraseña
   PresentacionRuta.kt nombres, tarifas, fechas y estados para mostrar en pantalla
   AvisosRuvi.kt        bienvenida antes de pedir permisos y aviso sin conexión
   tema/                paletas Ruvi, tipografía, formas, espaciado e íconos de transporte
@@ -91,6 +94,7 @@ util/
   Simplificacion.kt    Douglas-Peucker (simplificarRuta)
   SugerenciaLinea.kt   aproxima ambos extremos a una misma traza local
   NombreLinea.kt       búsqueda normalizada y detección de nombres parecidos
+  ValidacionAcceso.kt  formato de correo y contraseña de al menos 8 caracteres
 App.kt                 tema, navegación, bienvenida y hoja de guardado
 sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
 ```
@@ -108,6 +112,7 @@ Flujo actual:
 5. El formulario permite usar una línea local existente o crear otra. El repositorio guarda la línea si corresponde, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis rutas se puede abrir directamente el detalle.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
+8. Leer el mapa, grabar y guardar son acciones de invitado. Desde el detalle, «Subir ruta» y «Votar vigencia» piden acceso si falta sesión; con sesión muestran un aviso hasta B4/C2. Ajustes → Cuenta muestra el correo y permite cerrar la sesión.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
@@ -135,12 +140,14 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 - **Tests:** con el plugin `com.android.kotlin.multiplatform.library` la tarea correcta es `gradlew.bat :shared:testAndroidHostTest`. Los reportes quedan en `shared/build/test-results/testAndroidHostTest/`.
 - **Mapas de Ruvi:** Positron en 2D claro, una adaptación de Dark en 2D oscuro y Liberty en 3D. MapLibre 0.20.0 carga la adaptación con `BaseStyle.Json` desde `shared/src/commonMain/composeResources/files/mapas/ruvi-oscuro.json`; las teselas, los glifos y los iconos siguen viniendo de OpenFreeMap. Conserva los créditos visibles y sus enlaces en `CreditosMapa`.
 - **GPS en la interfaz:** el indicador toma la precisión del último punto aceptado por `Grabador` (buena hasta 15 m; regular por encima; sin señal si falta precisión reciente). No cambia los filtros ni la persistencia.
+- **Compatibilidad de Auth:** `supabase-kt` estable 3.9.0 está compilado con Kotlin 2.4.21 y usa Ktor 3.6.0. `shared` importa su BOM y los módulos Auth/PostgREST; usa OkHttp en Android y Darwin en iOS. La compilación Android con Compose 1.12.2 pasó sin cambiar Kotlin, Compose ni AGP; incluye desugaring para mantener `minSdk 24`. Darwin solo está declarado: no se ha compilado iOS.
+- **Sesión Android:** Auth usa su `SettingsSessionManager` predeterminado, con carga, guardado y renovación automáticos. `RuviApp` mantiene una instancia del repositorio durante la vida del proceso. La interfaz ve el estado y el correo; los logs del cliente de Supabase están desactivados.
 - **iOS:** `MainViewController.kt` sigue llamando `App()` sin argumentos (desajuste previo). No afecta `:androidApp:assembleDebug`, pero habrá que actualizarlo al abordar la Fase E.
 - Los avisos amarillos del IDE (parámetros sin usar, `expect` sin verificar para iOS) no son errores.
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0 y B2 están implementadas y las migraciones de Supabase están preparadas para aplicar y comprobar en el proyecto. La siguiente tarea es B3. No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
+Las fases A y U están terminadas en Android. B0–B2 están terminadas y las migraciones están aplicadas en el proyecto de Supabase. B3 está implementada; queda confirmar registro y persistencia en el emulador contra el proyecto antes de avanzar a B4.
 
 ### Fase A: MVP local (completada)
 
@@ -181,13 +188,19 @@ Revisión manual pendiente en el emulador:
 
 **B0. Configuración local (implementada).** Android lee la URL y la publishable key de `local.properties` mediante `BuildConfig`; `RuviApp` las entrega a `ConfiguracionSupabase` en código común. Si falta un valor, la configuración no está disponible y la app local funciona igual. `local.properties.example` tiene las propiedades vacías.
 
-**B1. Proyecto y esquema (migraciones preparadas).** `supabase/migrations/` contiene cuatro migraciones numeradas: PostGIS; `perfiles`, `lineas`, `trazas` y `votos` con RLS e índice GiST; perfil al registrarse; y RPC `trazas_en_recuadro` (bbox WGS84, resultado GeoJSON). Lectura pública; solo el dueño autenticado escribe sus filas. Sigue `supabase/README.md` para aplicar y verificar en el SQL Editor. `supabase/seed.sql` es opcional y contiene dos líneas y trazas ficticias de Ica.
+**B1. Proyecto y esquema (migraciones aplicadas).** Las primeras cuatro migraciones de `supabase/migrations/` preparan PostGIS, las tablas `perfiles`, `lineas`, `trazas` y `votos` con RLS e índice GiST, el perfil al registrarse y la RPC `trazas_en_recuadro` (bbox WGS84, resultado GeoJSON). `supabase/README.md` conserva las instrucciones para reproducir y verificar el esquema. `supabase/seed.sql` es opcional y contiene dos líneas y trazas ficticias de Ica.
 
 **B2. Refactor del modelo local (implementado).** `Linea`, `Traza` y `Voto` usan UUID generados en el cliente; trazas y votos conservan su estado de sincronización. Al guardar se puede buscar y filtrar líneas locales o crear una nueva. Si los dos extremos están a menos de 150 m de una misma traza local, se preselecciona esa línea y se muestran ambos recorridos a la misma escala. Los nombres parecidos del mismo tipo generan un aviso, no bloquean. La quinta migración agrega `sentido` a `trazas` y a la RPC de Supabase; usuarios autenticados pueden aportar trazas a líneas ajenas con su propio `usuario_id`, pero solo el creador edita una línea.
 
 **Reinstalación B2:** desinstala la versión anterior del emulador antes de instalar este APK. No hay migración SQLite para esta versión de desarrollo; se borrarán los datos locales. **Deuda conocida:** sin conexión solo se ofrecen líneas de la base local; se aceptan posibles duplicados hasta que haya sincronización y un modo de conciliarlos.
 
-**B3. Autenticación** con `supabase-kt` (correo y, si es viable, Google). Pantalla de login y registro.
+**B3. Autenticación por correo (implementada en Android).** Pantallas de inicio de sesión y registro con validación, manejo de confirmación por correo, acceso diferido y cierre de sesión. Las pantallas locales no requieren cuenta. No hay Google ni intercambio de datos de rutas en esta fase.
+
+Prueba manual de B3 (instalar encima de B2; no cambió el esquema local):
+1. En modo invitado, abre el mapa y graba y guarda un recorrido. No debe aparecer el acceso automáticamente. Desde el detalle pulsa «Subir ruta» y comprueba el aviso de acceso. Sal con Atrás y revisa que el recorrido siga ahí.
+2. Vuelve a «Subir ruta → Crear una cuenta». Prueba primero un correo inválido y una contraseña de 7 caracteres; después, usa un correo de prueba válido y una contraseña de al menos 8. Si el proyecto exige confirmación, abre el enlace del correo, vuelve a Ruvi e inicia sesión. Si no la exige, el registro inicia la sesión directamente.
+3. En Supabase, comprueba **Authentication → Users** y luego **Table Editor → perfiles**: el correo debe aparecer en Users y el UUID debe coincidir con `perfiles.id`. En el perfil no se copia el correo.
+4. En Ruvi, revisa el correo en **Ajustes → Cuenta**. Cierra completamente la app y vuelve a abrirla sin borrar sus datos; el correo debe seguir apareciendo. Después pulsa «Cerrar sesión» y repite el arranque: Cuenta debe mostrar el modo invitado y las rutas locales deben seguir disponibles.
 
 **B4. Sincronización.**
 - Cola de pendientes que se sube cuando hay conexión, con reintentos.
