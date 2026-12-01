@@ -25,6 +25,13 @@ CREATE TABLE TrazaRemota (
     propia_de TEXT
 );
 
+CREATE TABLE ZonaDescargada (
+    clave TEXT NOT NULL,
+    cuenta TEXT NOT NULL,
+    descargada_en INTEGER NOT NULL,
+    PRIMARY KEY (clave, cuenta)
+);
+
 CREATE TABLE SincronizacionTraza (
     traza_id TEXT NOT NULL PRIMARY KEY REFERENCES Traza(id) ON DELETE CASCADE,
     usuario_id TEXT NOT NULL,
@@ -123,6 +130,12 @@ eliminarLocalPublicado:
 DELETE FROM Traza WHERE id = :id AND (estado_sync = 'sincronizado' OR EXISTS (
     SELECT 1 FROM SincronizacionTraza WHERE traza_id = :id AND puede_estar_en_nube = 1
 ));
+
+fechaDescargaZona:
+SELECT descargada_en FROM ZonaDescargada WHERE clave = ? AND cuenta = ?;
+
+marcarZonaDescargada:
+INSERT OR REPLACE INTO ZonaDescargada(clave, cuenta, descargada_en) VALUES (?, ?, ?);
 
 listarTrazas:
 SELECT Traza.id, Traza.linea_id, Traza.distancia_m, Traza.duracion_s, Traza.grabada_en,

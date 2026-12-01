@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,10 +75,14 @@ fun PantallaPrincipal(
     val densidad = LocalDensity.current
     val mapaDisponible = motorMapaDisponible()
     var zonas by remember { mutableStateOf(emptyList<ZonaMapa>()) }
-    LaunchedEffect(zonas, desconectado, cuenta, sesionCargando) {
+    var solicitudActualizacion by remember { mutableIntStateOf(0) }
+    var ultimaSolicitud by remember { mutableIntStateOf(0) }
+    LaunchedEffect(zonas, desconectado, cuenta, sesionCargando, solicitudActualizacion) {
         if (zonas.isNotEmpty() && !desconectado && !sesionCargando) {
-            delay(400)
-            withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta) }
+            val forzar = solicitudActualizacion != ultimaSolicitud
+            if (!forzar) delay(400)
+            ultimaSolicitud = solicitudActualizacion
+            withContext(Dispatchers.IO) { sincronizacion.descargarMapa(zonas, cuenta, forzar) }
         }
     }
     val rutasMapa = remember(rutas) {
@@ -158,6 +163,13 @@ fun PantallaPrincipal(
                                 onClick = { filtros = if (seleccionado) filtros - tipo else filtros + tipo }
                             )
                         }
+                    }
+                    if (mapaDisponible) {
+                        TextButton(
+                            onClick = { solicitudActualizacion++ },
+                            enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Actualizar mapa") }
                     }
                 }
             }

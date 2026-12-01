@@ -10,19 +10,33 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
 
 private const val CURSOR_BORRADOS = "mapa_cursor_borrados"
 private const val TAMANO_PAGINA = 100
+private const val VIGENCIA_ZONA_MS = 15 * 60 * 1000L
 
-internal class DescargaMapa(private val db: RuviDatabase, private val fuente: FuenteDescargaMapa?) {
+internal class DescargaMapa(
+    private val db: RuviDatabase,
+    private val fuente: FuenteDescargaMapa?,
+    private val reloj: Clock
+) {
     private val q = db.ruviQueries
     private val bloqueo = Mutex()
 
-    suspend fun descargar(zonas: List<ZonaMapa>, cuenta: String?): ResultadoDescargaMapa = bloqueo.withLock {
+    suspend fun descargar(zonas: List<ZonaMapa>, cuenta: String?, forzar: Boolean): ResultadoDescargaMapa = bloqueo.withLock {
         if (fuente == null) return@withLock ResultadoDescargaMapa.NoConfigurada
-        if (zonas.isEmpty()) return@withLock ResultadoDescargaMapa.Exito
         try {
-            val trazas = zonas.flatMap { zona ->
+            // Separa la frescura de cada sesión: la geometría es pública, «Tuya» depende de la cuenta.
+            val claveCuenta = cuenta.orEmpty()
+            val ahora = reloj.now().toEpochMilliseconds()
+            val porDescargar = zonas.distinct().filter { zona ->
+                val fecha = q.fechaDescargaZona(zona.clave, claveCuenta).executeAsOneOrNull()
+                forzar || fecha == null || ahora - fecha !in 0 until VIGENCIA_ZONA_MS
+            }
+            if (porDescargar.isEmpty()) return@withLock ResultadoDescargaMapa.Exito
+
+            val trazas = porDescargar.flatMap { zona ->
                 reunirPaginas<String?, RutaRemota>(null, { pagina, limite ->
                     fuente.trazas(zona, cuenta, pagina, limite)
                 }, RutaRemota::id)
@@ -45,6 +59,8 @@ internal class DescargaMapa(private val db: RuviDatabase, private val fuente: Fu
                     q.eliminarLocalPublicado(it.id)
                 }
                 borrados.lastOrNull()?.let { q.guardarPreferencia(CURSOR_BORRADOS, it.orden.toString()) }
+                val descargadaEn = reloj.now().toEpochMilliseconds()
+                porDescargar.forEach { q.marcarZonaDescargada(it.clave, claveCuenta, descargadaEn) }
             }
             ResultadoDescargaMapa.Exito
         } catch (cancelacion: CancellationException) {

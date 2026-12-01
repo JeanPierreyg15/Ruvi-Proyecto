@@ -5,3 +5,10 @@ CREATE TABLE TrazaRemota (
     coordenadas TEXT NOT NULL,
     propia_de TEXT
 );
+
+CREATE TABLE ZonaDescargada (
+    clave TEXT NOT NULL,
+    cuenta TEXT NOT NULL,
+    descargada_en INTEGER NOT NULL,
+    PRIMARY KEY (clave, cuenta)
+);

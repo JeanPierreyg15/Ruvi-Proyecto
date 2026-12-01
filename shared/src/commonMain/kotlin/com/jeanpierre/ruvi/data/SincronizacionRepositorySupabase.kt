@@ -23,10 +23,10 @@ internal class SincronizacionRepositorySupabase(
 ) : SincronizacionRepository {
     private val q = db.ruviQueries
     private val rutas = RutaRepository(db)
-    private val descarga = DescargaMapa(db, fuenteMapa)
+    private val descarga = DescargaMapa(db, fuenteMapa, reloj)
 
-    override suspend fun descargarMapa(zonas: List<ZonaMapa>, cuenta: String?) =
-        descarga.descargar(zonas, cuenta)
+    override suspend fun descargarMapa(zonas: List<ZonaMapa>, cuenta: String?, forzar: Boolean) =
+        descarga.descargar(zonas, cuenta, forzar)
 
     override fun recuperarInterrumpidos() {
         q.recuperarSincronizacion()
