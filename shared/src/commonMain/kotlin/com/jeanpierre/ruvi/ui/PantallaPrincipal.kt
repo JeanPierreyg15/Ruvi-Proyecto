@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,7 +26,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +39,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
@@ -57,9 +54,7 @@ fun PantallaPrincipal(
     desconectado: Boolean,
     cargarPuntos: (String) -> List<PuntoGps>,
     onRutaClick: (String) -> Unit,
-    onGrabar: () -> Unit,
-    onAportes: () -> Unit,
-    onAjustes: () -> Unit
+    onGrabar: () -> Unit
 ) {
     var filtros by remember { mutableStateOf(TipoTransporte.entries.toSet()) }
     var rutaSeleccionada by remember { mutableStateOf<String?>(null) }
@@ -80,7 +75,7 @@ fun PantallaPrincipal(
                 rutas = visibles,
                 oscuro = oscuro,
                 modifier = Modifier.fillMaxSize().semantics {
-                    contentDescription = "Mapa de rutas. También puedes abrirlas desde Mis aportes."
+                    contentDescription = "Mapa de rutas. También puedes abrirlas desde Mis rutas."
                 },
                 insets = with(densidad) {
                     PaddingValues(top = altoFiltros.toDp(), bottom = altoAcciones.toDp())
@@ -123,30 +118,16 @@ fun PantallaPrincipal(
             }
         }
 
-        Column(
+        Button(
+            onClick = onGrabar,
             modifier = Modifier.align(Alignment.BottomCenter)
                 .onSizeChanged { altoAcciones = it.height }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
+                .fillMaxWidth()
+                .padding(horizontal = Espacio.normal, vertical = Espacio.corto)
+                .heightIn(min = 60.dp)
         ) {
-            Button(
-                onClick = onGrabar,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.normal)
-                    .heightIn(min = 60.dp)
-            ) {
-                Text("Grabar", style = MaterialTheme.typography.titleMedium)
-            }
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = Espacio.corto),
-                    horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
-                ) {
-                    AccesoPrincipal("Mis aportes", onAportes, Modifier.weight(1f))
-                    AccesoPrincipal("Ajustes", onAjustes, Modifier.weight(1f))
-                }
-            }
+            Text("Grabar", style = MaterialTheme.typography.titleMedium)
         }
     }
 
@@ -190,17 +171,6 @@ private fun FiltroTransporte(
             IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant)
             Text(tipo.etiqueta, style = MaterialTheme.typography.labelLarge)
         }
-    }
-}
-
-@Composable
-private fun AccesoPrincipal(etiqueta: String, onClick: () -> Unit, modifier: Modifier) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 52.dp),
-        contentPadding = PaddingValues(horizontal = Espacio.minimo)
-    ) {
-        Text(etiqueta, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

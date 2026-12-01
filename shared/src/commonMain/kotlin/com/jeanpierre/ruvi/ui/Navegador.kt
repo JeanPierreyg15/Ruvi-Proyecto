@@ -1,12 +1,15 @@
 package com.jeanpierre.ruvi.ui
 
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 sealed interface Pantalla {
-    data object Principal : Pantalla
+    sealed interface Pestana : Pantalla
+    data object Principal : Pestana
     data object Grabar : Pantalla
-    data object MisAportes : Pantalla
-    data object Ajustes : Pantalla
+    data object MisAportes : Pestana
+    data object Ajustes : Pestana
     data class Detalle(val id: String) : Pantalla
 }
 
@@ -16,23 +19,26 @@ sealed interface Pantalla {
  * Kotlin 2.4.21 / Compose Multiplatform 1.12.2.
  */
 class Navegador {
-    private val pila = mutableStateListOf<Pantalla>(Pantalla.Principal)
+    private var pila by mutableStateOf(listOf<Pantalla>(Pantalla.Principal))
 
     val actual: Pantalla get() = pila.last()
 
     fun ir(pantalla: Pantalla) {
-        pila.add(pantalla)
+        if (pantalla != actual) pila = pila + pantalla
+    }
+
+    fun seleccionar(pestana: Pantalla.Pestana) {
+        // Atrás desde cualquier pestaña secundaria vuelve al mapa, sin acumular visitas.
+        if (pestana == actual) return
+        pila = if (pestana == Pantalla.Principal) listOf(pestana)
+        else listOf(Pantalla.Principal, pestana)
     }
 
     /** Vuelve atrás. Devuelve false si ya estamos en la pantalla raíz. */
     fun atras(): Boolean {
         if (pila.size <= 1) return false
-        pila.removeAt(pila.lastIndex)
+        pila = pila.dropLast(1)
         return true
     }
 
-    fun aPrincipal() {
-        pila.clear()
-        pila.add(Pantalla.Principal)
-    }
 }

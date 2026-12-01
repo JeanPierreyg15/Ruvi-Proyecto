@@ -23,7 +23,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -67,15 +66,7 @@ fun PantallaGrabar(
             modifier = Modifier.fillMaxSize().padding(horizontal = Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
-            ) {
-                TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("‹ Volver")
-                }
-                Text("Grabar ruta", style = MaterialTheme.typography.titleMedium)
-            }
+            EncabezadoSecundario("Grabar ruta", onVolver)
 
             Column(
                 modifier = Modifier.weight(1f).then(

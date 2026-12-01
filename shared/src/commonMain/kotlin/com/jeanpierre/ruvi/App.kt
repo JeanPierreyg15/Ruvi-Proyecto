@@ -16,6 +16,7 @@ import com.jeanpierre.ruvi.ui.AjustarContrasteBarras
 import com.jeanpierre.ruvi.ui.BienvenidaGrabacion
 import com.jeanpierre.ruvi.ui.DetalleRuta
 import com.jeanpierre.ruvi.ui.FormularioRuta
+import com.jeanpierre.ruvi.ui.MarcoNavegacion
 import com.jeanpierre.ruvi.ui.Navegador
 import com.jeanpierre.ruvi.ui.Pantalla
 import com.jeanpierre.ruvi.ui.PantallaAjustes
@@ -94,81 +95,76 @@ fun App(
             )
         }
 
-        when (val pantalla = navegador.actual) {
-            is Pantalla.Principal -> PantallaPrincipal(
-                rutas = rutas,
-                oscuro = oscuro,
-                desconectado = desconectado,
-                cargarPuntos = { id -> repositorio.puntos(id) },
-                onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
-                onGrabar = { navegador.ir(Pantalla.Grabar) },
-                onAportes = { navegador.ir(Pantalla.MisAportes) },
-                onAjustes = { navegador.ir(Pantalla.Ajustes) }
-            )
-
-            is Pantalla.Grabar -> {
-                val requiereAviso = requiereAvisoDePermisos()
-                PantallaGrabar(
-                    grabador = grabador,
+        val pantalla = navegador.actual
+        MarcoNavegacion(pantalla, navegador::seleccionar) {
+            when (pantalla) {
+                Pantalla.Principal -> PantallaPrincipal(
+                    rutas = rutas,
                     oscuro = oscuro,
                     desconectado = desconectado,
-                    inicioGrabacionMs = inicioGrabacionMs,
-                    onIniciar = {
-                        if (requiereAviso && !bienvenidaLeida) mostrarBienvenida = true
-                        else onIniciar()
-                    },
-                    onDetener = onDetener,
-                    onVolver = { navegador.atras() }
+                    cargarPuntos = { id -> repositorio.puntos(id) },
+                    onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                    onGrabar = { navegador.ir(Pantalla.Grabar) }
                 )
-                if (mostrarBienvenida) {
-                    BienvenidaGrabacion(
-                        onContinuar = {
-                            mostrarBienvenida = false
-                            bienvenidaLeida = true
-                            onIniciar()
-                        },
-                        onCancelar = { mostrarBienvenida = false }
-                    )
-                }
-            }
-
-            is Pantalla.MisAportes -> PantallaMisAportes(
-                rutas = rutas,
-                oscuro = oscuro,
-                onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
-                onGrabar = { navegador.ir(Pantalla.Grabar) },
-                onVolver = { navegador.atras() }
-            )
-
-            is Pantalla.Detalle -> {
-                val resumen = rutas.firstOrNull { it.id == pantalla.id }
-                if (resumen == null) {
-                    LaunchedEffect(pantalla.id) { navegador.atras() }
-                } else {
-                    val puntos = remember(resumen.id) { repositorio.puntos(resumen.id) }
-                    DetalleRuta(
-                        ruta = resumen,
-                        puntos = puntos,
+                Pantalla.Grabar -> {
+                    val requiereAviso = requiereAvisoDePermisos()
+                    PantallaGrabar(
+                        grabador = grabador,
                         oscuro = oscuro,
-                        onVolver = { navegador.atras() },
-                        onEliminar = {
-                            repositorio.eliminar(resumen.id)
-                            rutas = repositorio.listar()
-                            navegador.atras()
-                        }
+                        desconectado = desconectado,
+                        inicioGrabacionMs = inicioGrabacionMs,
+                        onIniciar = {
+                            if (requiereAviso && !bienvenidaLeida) mostrarBienvenida = true
+                            else onIniciar()
+                        },
+                        onDetener = onDetener,
+                        onVolver = { navegador.atras() }
                     )
+                    if (mostrarBienvenida) {
+                        BienvenidaGrabacion(
+                            onContinuar = {
+                                mostrarBienvenida = false
+                                bienvenidaLeida = true
+                                onIniciar()
+                            },
+                            onCancelar = { mostrarBienvenida = false }
+                        )
+                    }
                 }
+                Pantalla.MisAportes -> PantallaMisAportes(
+                    rutas = rutas,
+                    oscuro = oscuro,
+                    onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                    onGrabar = { navegador.ir(Pantalla.Grabar) }
+                )
+                is Pantalla.Detalle -> {
+                    val resumen = rutas.firstOrNull { it.id == pantalla.id }
+                    if (resumen == null) {
+                        LaunchedEffect(pantalla.id) { navegador.atras() }
+                    } else {
+                        val puntos = remember(resumen.id) { repositorio.puntos(resumen.id) }
+                        DetalleRuta(
+                            ruta = resumen,
+                            puntos = puntos,
+                            oscuro = oscuro,
+                            onVolver = { navegador.atras() },
+                            onEliminar = {
+                                repositorio.eliminar(resumen.id)
+                                rutas = repositorio.listar()
+                                navegador.atras()
+                            }
+                        )
+                    }
+                }
+                Pantalla.Ajustes -> PantallaAjustes(
+                    tema = tema,
+                    onCambiarTema = { nuevo ->
+                        tema = nuevo
+                        ajustes.guardarTema(nuevo)
+                    },
+                    onAbrirAjustesBateria = onAbrirAjustesBateria
+                )
             }
-
-            is Pantalla.Ajustes -> PantallaAjustes(
-                tema = tema,
-                onCambiarTema = { nuevo ->
-                    tema = nuevo
-                    ajustes.guardarTema(nuevo)
-                },
-                onAbrirAjustesBateria = onAbrirAjustesBateria,
-                onVolver = { navegador.atras() }
-            )
         }
     }
 }

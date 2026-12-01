@@ -1,7 +1,6 @@
 package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -35,13 +34,10 @@ import com.jeanpierre.ruvi.ui.tema.Espacio
 fun PantallaAjustes(
     tema: Tema,
     onCambiarTema: (Tema) -> Unit,
-    onAbrirAjustesBateria: () -> Unit,
-    onVolver: () -> Unit
+    onAbrirAjustesBateria: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Box(Modifier.padding(horizontal = Espacio.corto)) {
-            EncabezadoSecundario("Ajustes", onVolver)
-        }
+        EncabezadoSecundario("Ajustes")
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                 .padding(Espacio.normal),

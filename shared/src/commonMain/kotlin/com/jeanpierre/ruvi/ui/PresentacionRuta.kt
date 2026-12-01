@@ -1,19 +1,25 @@
 package com.jeanpierre.ruvi.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.jeanpierre.ruvi.data.RutaResumen
-import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoSoles
 import kotlin.time.Instant
@@ -41,19 +47,35 @@ internal fun fechaRuta(tiempoMs: Long): String {
     return "${fecha[2]}/${fecha[1]}/${fecha[0]}"
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EncabezadoSecundario(titulo: String, onVolver: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
-    ) {
-        TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("‹ Volver")
+internal fun EncabezadoSecundario(titulo: String, onVolver: (() -> Unit)? = null) {
+    TopAppBar(
+        windowInsets = WindowInsets(0),
+        title = {
+            Text(titulo, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        },
+        navigationIcon = {
+            if (onVolver != null) {
+                IconButton(
+                    onClick = onVolver,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Volver" }
+                ) {
+                    val color = LocalContentColor.current
+                    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    Canvas(Modifier.size(24.dp)) {
+                        val centroY = size.height / 2
+                        val punta = size.width * if (rtl) 0.78f else 0.22f
+                        val fin = size.width - punta
+                        val medio = size.width / 2
+                        val grosor = 2.dp.toPx()
+                        val inicio = Offset(punta, centroY)
+                        drawLine(color, inicio, Offset(fin, centroY), grosor, StrokeCap.Round)
+                        drawLine(color, inicio, Offset(medio, centroY - 7.dp.toPx()), grosor, StrokeCap.Round)
+                        drawLine(color, inicio, Offset(medio, centroY + 7.dp.toPx()), grosor, StrokeCap.Round)
+                    }
+                }
+            }
         }
-        Text(
-            titulo,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.weight(1f).semantics { heading() }
-        )
-    }
+    )
 }

@@ -36,13 +36,10 @@ fun PantallaMisAportes(
     rutas: List<RutaResumen>,
     oscuro: Boolean,
     onRutaClick: (String) -> Unit,
-    onGrabar: () -> Unit,
-    onVolver: () -> Unit
+    onGrabar: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Box(Modifier.padding(horizontal = Espacio.corto)) {
-            EncabezadoSecundario("Mis aportes", onVolver)
-        }
+        EncabezadoSecundario("Mis rutas")
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(Espacio.normal),
