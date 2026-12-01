@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth + Storage), librería `supabase-kt` | Pendiente |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Configuración Android y migraciones listas; aplicación en el proyecto, cliente y sincronización pendientes |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -134,7 +134,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están implementadas en Android; el siguiente trabajo de producto es B1 (proyecto y esquema de Supabase). No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
+Las fases A y U están terminadas en Android. B0 está implementada y B1 está preparada para aplicar en el proyecto de Supabase. No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
 
 ### Fase A: MVP local (completada)
 
@@ -175,13 +175,9 @@ Revisión manual pendiente en el emulador:
 
 **B0. Configuración local (implementada).** Android lee la URL y la publishable key de `local.properties` mediante `BuildConfig`; `RuviApp` las entrega a `ConfiguracionSupabase` en código común. Si falta un valor, la configuración no está disponible y la app local funciona igual. `local.properties.example` tiene las propiedades vacías.
 
-**B1. Proyecto y esquema.** Crear la carpeta `supabase/migrations/` (con Supabase CLI: `supabase init`) y escribir las migraciones SQL.
-- Habilitar PostGIS.
-- Tablas: `perfiles` (id = `auth.uid()`, nombre, creado_en), `lineas` (id, nombre, tipo, color, tarifa, ciudad, creado_por, creado_en), `trazas` (id, linea_id, usuario_id, `geom` LineString PostGIS, distancia_m, duracion_s, grabada_en), `votos` (id, linea_id, usuario_id, vigente, creado_en; único por usuario y línea).
-- **RLS activado en todas las tablas:** lectura pública, escritura solo del dueño (`auth.uid() = usuario_id`).
-- Función RPC para consultar rutas dentro de un recuadro geográfico.
+**B1. Proyecto y esquema (migraciones preparadas).** `supabase/migrations/` contiene cuatro migraciones numeradas: PostGIS; `perfiles`, `lineas`, `trazas` y `votos` con RLS e índice GiST; perfil al registrarse; y RPC `trazas_en_recuadro` (bbox WGS84, resultado GeoJSON). Lectura pública; solo el dueño autenticado escribe sus filas. Sigue `supabase/README.md` para aplicar y verificar en el SQL Editor. `supabase/seed.sql` es opcional y contiene dos líneas y trazas ficticias de Ica.
 
-**B2. Refactor del modelo local.** Hoy `RutaGuardada` mezcla línea y traza. Separar en `Linea` y `Traza` (una línea puede tener varias trazas), usar UUID generados en el cliente, y mantener `estado_sync` (`pendiente`, `sincronizado`) en trazas y votos.
+**B2. Refactor del modelo local (pendiente de confirmar el flujo de guardado).** Hoy `RutaGuardada` mezcla línea y traza. Separar en `Linea` y `Traza` (una línea puede tener varias trazas), usar UUID generados en el cliente, y mantener `estado_sync` (`pendiente`, `sincronizado`) en trazas y votos. Confirmar cómo vincular una grabación nueva a una línea existente antes de modificar el esquema o la interfaz. Al cambiar el esquema habrá que desinstalar la versión anterior del emulador.
 
 **B3. Autenticación** con `supabase-kt` (correo y, si es viable, Google). Pantalla de login y registro.
 

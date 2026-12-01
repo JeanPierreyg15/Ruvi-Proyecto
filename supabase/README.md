@@ -1,0 +1,76 @@
+# Esquema de Ruvi en Supabase (B1)
+
+El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dashboard; no necesitas pegar claves en el SQL Editor ni instalar la CLI.
+
+## Aplicar las migraciones
+
+1. Abre el proyecto correcto en el **Dashboard de Supabase**. Si vas a cargar los datos ficticios, usa un proyecto de desarrollo.
+2. En la barra lateral, entra a **SQL Editor → New query**. Abre el primer archivo de la tabla de abajo en el repositorio, copia todo su contenido al editor y pulsa **Run**. Si aparece un error, detente antes de aplicar el siguiente archivo. Cada migración está dentro de una transacción.
+3. Abre una consulta nueva y repite el proceso para cada archivo, en este orden:
+
+   | Orden | Archivo | Qué instala |
+   |---|---|---|
+   | 1 | [`20261201000100_postgis.sql`](migrations/20261201000100_postgis.sql) | Extensión PostGIS en `extensions`. |
+   | 2 | [`20261201000200_tablas_y_rls.sql`](migrations/20261201000200_tablas_y_rls.sql) | `perfiles`, `lineas`, `trazas`, `votos`, índices y políticas de acceso. |
+   | 3 | [`20261201000300_perfil_al_registrarse.sql`](migrations/20261201000300_perfil_al_registrarse.sql) | Perfil automático para cada alta en Auth y perfiles para las cuentas anteriores. |
+   | 4 | [`20261201000400_trazas_en_recuadro.sql`](migrations/20261201000400_trazas_en_recuadro.sql) | RPC `trazas_en_recuadro`, con geometría en GeoJSON. |
+
+4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
+
+Si el primer archivo indica que PostGIS existe en otro esquema, no lo desinstales: puede tener dependencias. Consulta la [guía de PostGIS de Supabase](https://supabase.com/docs/guides/database/extensions/postgis#moving-postgis-to-a-different-schema) antes de seguir. Si las tablas de Ruvi ya existen, revisa el historial antes de ejecutar: las migraciones no sobrescriben tablas.
+
+El SQL Editor no registra estos archivos en el historial de la CLI. Si más adelante administras este mismo proyecto con `supabase db push`, registra primero las versiones aplicadas con [`supabase migration repair`](https://supabase.com/docs/reference/cli/supabase-migration-repair).
+
+## Verificar RLS y los datos
+
+En una consulta nueva del SQL Editor, ejecuta:
+
+```sql
+select tablename, rowsecurity as rls_activo
+from pg_catalog.pg_tables
+where schemaname = 'public'
+  and tablename in ('perfiles', 'lineas', 'trazas', 'votos')
+order by tablename;
+
+select tablename, policyname, cmd, roles
+from pg_catalog.pg_policies
+where schemaname = 'public'
+  and tablename in ('perfiles', 'lineas', 'trazas', 'votos')
+order by tablename, cmd;
+```
+
+La primera consulta debe devolver cuatro filas con `rls_activo = true`. La segunda debe mostrar cuatro políticas por tabla: `SELECT` para `anon` y `authenticated`; `INSERT`, `UPDATE` y `DELETE` solo para `authenticated`. Los dueños se comprueban con `auth.uid()`: contra `id` en perfiles, `creado_por` en líneas y `usuario_id` en trazas y votos.
+
+El rol administrativo del SQL Editor puede saltarse RLS. Para probar la lectura pública como visitante y el recuadro de Ica:
+
+```sql
+begin;
+set local role anon;
+select id, nombre from public.lineas where ciudad = 'Ica';
+select id, linea_id, geom from public.trazas_en_recuadro(-75.75, -14.09, -75.71, -14.05);
+select has_table_privilege(current_user, 'public.lineas', 'INSERT') as anon_puede_insertar;
+rollback;
+```
+
+Con el seed deben aparecer las dos líneas y trazas de ejemplo, y `anon_puede_insertar` debe ser `false`. La RPC recibe `oeste, sur, este, norte` en grados WGS84. Devuelve trazas completas que intersectan el recuadro, incluso si solo un segmento lo cruza.
+
+Para comprobar el alta automática, crea una cuenta de prueba en **Authentication → Users** y comprueba en **Table Editor → perfiles** que aparece una fila con el mismo UUID. Usa una cuenta de prueba: `perfiles.nombre` es público y el trigger nunca copia el correo. Para probar RLS con dos cuentas, sustituye los UUID en este bloque por los de tus dos cuentas de prueba:
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = 'UUID-DE-LA-PRIMERA-CUENTA';
+-- Debe devolver una fila; rollback deja el nombre original.
+update public.perfiles set nombre = 'Prueba del dueño'
+where id = 'UUID-DE-LA-PRIMERA-CUENTA' returning id;
+-- Debe devolver cero filas.
+update public.perfiles set nombre = 'Prueba ajena'
+where id = 'UUID-DE-LA-SEGUNDA-CUENTA' returning id;
+rollback;
+```
+
+Una línea con trazas o votos asociados no se puede borrar directamente: así el dueño de la línea no puede borrar aportes de otras personas en cascada.
+
+## Configuración de la app
+
+`local.properties.example` muestra `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` vacías. Pon los valores reales solo en el `local.properties` ignorado por Git. La **publishable key** identifica al cliente público; las políticas de la base controlan el acceso. La clave secreta nunca va en Android. En esta fase la app no realiza solicitudes a Supabase.
