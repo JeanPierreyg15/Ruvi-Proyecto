@@ -108,7 +108,9 @@ fun App(
 
             is Pantalla.MisAportes -> PantallaMisAportes(
                 rutas = rutas,
+                oscuro = oscuro,
                 onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                onGrabar = { navegador.ir(Pantalla.Grabar) },
                 onVolver = { navegador.atras() }
             )
 
