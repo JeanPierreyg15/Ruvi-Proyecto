@@ -1,22 +1,40 @@
-CREATE TABLE RutaGuardada (
+CREATE TABLE Linea (
     id TEXT NOT NULL PRIMARY KEY,
     nombre TEXT NOT NULL,
     tipo TEXT NOT NULL,
-    tarifa REAL NOT NULL DEFAULT 0,
+    tarifa REAL NOT NULL DEFAULT 0
+);
+
+CREATE TABLE Traza (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
     distancia_m REAL NOT NULL,
     duracion_s INTEGER NOT NULL,
     grabada_en INTEGER NOT NULL,
-    estado_sync TEXT NOT NULL DEFAULT 'pendiente'
+    sentido TEXT DEFAULT 'ida' CHECK (sentido IN ('ida', 'vuelta', 'circular')),
+    estado_sync TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_sync IN ('pendiente', 'sincronizado'))
 );
 
-CREATE TABLE PuntoGuardado (
-    ruta_id TEXT NOT NULL REFERENCES RutaGuardada(id) ON DELETE CASCADE,
+CREATE INDEX Traza_linea_id_idx ON Traza(linea_id);
+
+CREATE TABLE PuntoTraza (
+    traza_id TEXT NOT NULL REFERENCES Traza(id) ON DELETE CASCADE,
     orden INTEGER NOT NULL,
     lat REAL NOT NULL,
     lon REAL NOT NULL,
     tiempo_ms INTEGER NOT NULL,
     precision_m REAL,
-    PRIMARY KEY (ruta_id, orden)
+    PRIMARY KEY (traza_id, orden)
+);
+
+CREATE TABLE Voto (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL,
+    vigente INTEGER NOT NULL CHECK (vigente IN (0, 1)),
+    creado_en INTEGER NOT NULL,
+    estado_sync TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_sync IN ('pendiente', 'sincronizado')),
+    UNIQUE (usuario_id, linea_id)
 );
 
 -- Preferencias simples de la app (por ejemplo el tema).
@@ -35,25 +53,50 @@ CREATE TABLE BorradorPunto (
     precision_m REAL
 );
 
-insertarRuta:
-INSERT INTO RutaGuardada(id, nombre, tipo, tarifa, distancia_m, duracion_s, grabada_en)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+insertarLinea:
+INSERT INTO Linea(id, nombre, tipo, tarifa) VALUES (?, ?, ?, ?);
+
+insertarTraza:
+INSERT INTO Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido)
+VALUES (?, ?, ?, ?, ?, ?);
 
 insertarPunto:
-INSERT INTO PuntoGuardado(ruta_id, orden, lat, lon, tiempo_ms, precision_m)
+INSERT INTO PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)
 VALUES (?, ?, ?, ?, ?, ?);
 
 eliminarPuntos:
-DELETE FROM PuntoGuardado WHERE ruta_id = ?;
+DELETE FROM PuntoTraza WHERE traza_id = ?;
 
-listarRutas:
-SELECT * FROM RutaGuardada ORDER BY grabada_en DESC;
+listarLineas:
+SELECT * FROM Linea ORDER BY nombre COLLATE NOCASE, id;
 
-puntosDeRuta:
-SELECT * FROM PuntoGuardado WHERE ruta_id = ? ORDER BY orden;
+lineaPorId:
+SELECT * FROM Linea WHERE id = ?;
 
-eliminarRuta:
-DELETE FROM RutaGuardada WHERE id = ?;
+listarTrazas:
+SELECT Traza.*, Linea.nombre, Linea.tipo, Linea.tarifa
+FROM Traza JOIN Linea ON Linea.id = Traza.linea_id
+ORDER BY Traza.grabada_en DESC, Traza.id;
+
+puntosDeTraza:
+SELECT * FROM PuntoTraza WHERE traza_id = ? ORDER BY orden;
+
+trazasParaSugerencia:
+SELECT Traza.linea_id, PuntoTraza.*
+FROM Traza JOIN PuntoTraza ON PuntoTraza.traza_id = Traza.id
+ORDER BY PuntoTraza.traza_id, PuntoTraza.orden;
+
+eliminarTraza:
+DELETE FROM Traza WHERE id = ?;
+
+votoDeUsuarioEnLinea:
+SELECT id FROM Voto WHERE usuario_id = ? AND linea_id = ?;
+
+insertarVoto:
+INSERT INTO Voto(id, linea_id, usuario_id, vigente, creado_en) VALUES (?, ?, ?, ?, ?);
+
+actualizarVoto:
+UPDATE Voto SET vigente = ?, estado_sync = 'pendiente' WHERE id = ? AND vigente != ?;
 
 leerPreferencia:
 SELECT valor FROM Preferencia WHERE clave = ?;

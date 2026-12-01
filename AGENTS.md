@@ -52,6 +52,8 @@ Ruta base: `shared/src/commonMain/kotlin/com/jeanpierre/ruvi/`
 domain/
   PuntoGps.kt          data class (lat, lon, tiempoMs, precisionM?)
   Ruta.kt              data class (id, puntos, distanciaM, duracionS)
+  Linea.kt             catálogo local (nombre, tipo y tarifa) y destino de guardado
+  Traza.kt             metadatos del recorrido, estado y sentido opcional
   UbicacionProvider.kt interfaz: iniciar(onPunto), detener()
   Grabador.kt          estado de la grabación: puntos, grabando, pendiente, iniciar(),
                        detener(), descartar(), recuperarBorrador(), distanciaM()
@@ -60,6 +62,7 @@ domain/
 data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
   RutaRepository.kt    guardar (simplifica y recalcula), listar, puntos, eliminar
+  VotoRepository.kt    guarda votos locales con UUID y estado pendiente; UI prevista en C2
   AjustesRepository.kt leerTema, guardarTema
   BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
@@ -86,6 +89,8 @@ util/
   Formato.kt           formatoSoles, formatoDuracion, formatoDistancia
   FiltroGps.kt         precisión, saltos > 40 m/s y reanclaje
   Simplificacion.kt    Douglas-Peucker (simplificarRuta)
+  SugerenciaLinea.kt   aproxima ambos extremos a una misma traza local
+  NombreLinea.kt       búsqueda normalizada y detección de nombres parecidos
 App.kt                 tema, navegación, bienvenida y hoja de guardado
 sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
 ```
@@ -100,16 +105,17 @@ Flujo actual:
 2. Al pulsar Iniciar, si faltan permisos, Ruvi explica primero para qué sirven. Al continuar, Android solicita ubicación y, desde Android 13, notificaciones. Con ubicación precisa concedida se inicia `GrabacionService`.
 3. El servicio inicia el `Grabador`; cada punto pasa por `FiltroGps` (precisión y velocidad) y se guarda en `BorradorPunto`.
 4. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
-5. Al guardar, `RutaRepository.guardar` simplifica la traza (Douglas-Peucker), recalcula distancia/duración y persiste ruta y puntos con `estado_sync = 'pendiente'`.
+5. El formulario permite usar una línea local existente o crear otra. El repositorio guarda la línea si corresponde, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, tocar una traza abre una hoja con nombre, tipo, tarifa y distancia; «Ver detalle» abre `DetalleRuta`. Desde Mis rutas se puede abrir directamente el detalle.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
-- `RutaGuardada(id, nombre, tipo, tarifa, distancia_m, duracion_s, grabada_en, estado_sync)`
-- `PuntoGuardado(ruta_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`
+- `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
+- `Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido, estado_sync)` pertenece a una línea. El sentido es opcional y el valor por defecto es `ida`.
+- `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
+- `Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync)`, único por usuario y línea.
 - `Preferencia(clave, valor)` para el tema y otras preferencias simples
 - `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
-- Consultas: `insertarRuta`, `insertarPunto`, `eliminarPuntos`, `listarRutas`, `puntosDeRuta`, `eliminarRuta`, `leerPreferencia`, `guardarPreferencia`, `insertarBorradorPunto`, `listarBorrador`, `eliminarBorrador`
 
 Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conectividad; no pide confirmación), `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
 
@@ -134,7 +140,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0 está implementada y B1 está preparada para aplicar en el proyecto de Supabase. No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
+Las fases A y U están terminadas en Android. B0 y B2 están implementadas y las migraciones de Supabase están preparadas para aplicar y comprobar en el proyecto. La siguiente tarea es B3. No pases a la siguiente tarea sin cumplir sus criterios de aceptación.
 
 ### Fase A: MVP local (completada)
 
@@ -177,7 +183,9 @@ Revisión manual pendiente en el emulador:
 
 **B1. Proyecto y esquema (migraciones preparadas).** `supabase/migrations/` contiene cuatro migraciones numeradas: PostGIS; `perfiles`, `lineas`, `trazas` y `votos` con RLS e índice GiST; perfil al registrarse; y RPC `trazas_en_recuadro` (bbox WGS84, resultado GeoJSON). Lectura pública; solo el dueño autenticado escribe sus filas. Sigue `supabase/README.md` para aplicar y verificar en el SQL Editor. `supabase/seed.sql` es opcional y contiene dos líneas y trazas ficticias de Ica.
 
-**B2. Refactor del modelo local (pendiente de confirmar el flujo de guardado).** Hoy `RutaGuardada` mezcla línea y traza. Separar en `Linea` y `Traza` (una línea puede tener varias trazas), usar UUID generados en el cliente, y mantener `estado_sync` (`pendiente`, `sincronizado`) en trazas y votos. Confirmar cómo vincular una grabación nueva a una línea existente antes de modificar el esquema o la interfaz. Al cambiar el esquema habrá que desinstalar la versión anterior del emulador.
+**B2. Refactor del modelo local (implementado).** `Linea`, `Traza` y `Voto` usan UUID generados en el cliente; trazas y votos conservan su estado de sincronización. Al guardar se puede buscar y filtrar líneas locales o crear una nueva. Si los dos extremos están a menos de 150 m de una misma traza local, se preselecciona esa línea y se muestran ambos recorridos a la misma escala. Los nombres parecidos del mismo tipo generan un aviso, no bloquean. La quinta migración agrega `sentido` a `trazas` y a la RPC de Supabase; usuarios autenticados pueden aportar trazas a líneas ajenas con su propio `usuario_id`, pero solo el creador edita una línea.
+
+**Reinstalación B2:** desinstala la versión anterior del emulador antes de instalar este APK. No hay migración SQLite para esta versión de desarrollo; se borrarán los datos locales. **Deuda conocida:** sin conexión solo se ofrecen líneas de la base local; se aceptan posibles duplicados hasta que haya sincronización y un modo de conciliarlos.
 
 **B3. Autenticación** con `supabase-kt` (correo y, si es viable, Google). Pantalla de login y registro.
 

@@ -67,8 +67,8 @@ fun PantallaMisAportes(
                     }
                 }
             }
-            items(rutas, key = { it.id }) { ruta ->
-                TarjetaAporte(ruta, oscuro) { onRutaClick(ruta.id) }
+            items(rutas, key = { it.traza.id }) { ruta ->
+                TarjetaAporte(ruta, oscuro) { onRutaClick(ruta.traza.id) }
             }
         }
     }
@@ -77,11 +77,12 @@ fun PantallaMisAportes(
 @Composable
 private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Unit) {
     val colores = MaterialTheme.colorScheme
-    val tipo = TipoTransporte.desde(ruta.tipo)
+    val (linea, traza) = ruta
+    val tipo = TipoTransporte.desde(linea.tipo)
     OutlinedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .descripcionAccion("Abrir detalle de ${nombreVisible(ruta)}")
+            .descripcionAccion("Abrir detalle de ${nombreVisible(linea)}")
     ) {
         Row(
             Modifier.padding(Espacio.normal),
@@ -103,7 +104,7 @@ private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Uni
                     horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
                 ) {
                     Text(
-                        nombreVisible(ruta),
+                        nombreVisible(linea),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium
                     )
@@ -115,18 +116,19 @@ private fun TarjetaAporte(ruta: RutaResumen, oscuro: Boolean, onClick: () -> Uni
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
-                    Text(tipo?.etiqueta ?: ruta.tipo, color = tipo?.color(oscuro) ?: colores.onSurface)
-                    Text(tarifaVisible(ruta.tarifa))
-                    Text(formatoDistancia(ruta.distanciaM))
+                    Text(tipo?.etiqueta ?: linea.tipo, color = tipo?.color(oscuro) ?: colores.onSurface)
+                    Text(tarifaVisible(linea.tarifa))
+                    Text(formatoDistancia(traza.distanciaM))
+                    traza.sentido?.let { Text(it.etiqueta) }
                 }
-                Text(fechaRuta(ruta.grabadaEn, corta = true), color = colores.onSurfaceVariant)
+                Text(fechaRuta(traza.grabadaEn, corta = true), color = colores.onSurfaceVariant)
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = colores.secondaryContainer,
                     contentColor = colores.onSecondaryContainer
                 ) {
                     Text(
-                        estadoVisible(ruta.estadoSync),
+                        estadoVisible(traza.estadoSync),
                         Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
                         style = MaterialTheme.typography.labelLarge
                     )

@@ -1,61 +1,82 @@
 package com.jeanpierre.ruvi.data
 
 import com.jeanpierre.ruvi.db.RuviDatabase
+import com.jeanpierre.ruvi.domain.DestinoTraza
+import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.Ruta
+import com.jeanpierre.ruvi.domain.Sentido
+import com.jeanpierre.ruvi.domain.Traza
+import com.jeanpierre.ruvi.util.TrazaCandidata
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
 import com.jeanpierre.ruvi.util.simplificarRuta
+import kotlin.uuid.Uuid
 
-data class RutaResumen(
-    val id: String,
-    val nombre: String,
-    val tipo: String,
-    val tarifa: Double,
-    val distanciaM: Double,
-    val duracionS: Long,
-    val grabadaEn: Long,
-    val estadoSync: String
-)
+data class RutaResumen(val linea: Linea, val traza: Traza)
 
 class RutaRepository(private val db: RuviDatabase) {
-
-    fun guardar(ruta: Ruta, nombre: String, tipo: String, tarifa: Double, grabadaEn: Long) {
-        // Simplifica la traza antes de persistirla (Douglas-Peucker).
+    fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?) {
+        // La simplificación conserva los dos extremos y sus tiempos.
         val puntos = simplificarRuta(ruta.puntos)
+        require(puntos.size >= 2) { "Una traza necesita por lo menos dos puntos." }
+        val grabadaEn = puntos.first().tiempoMs
         val distancia = distanciaTotalMetros(puntos)
-        val duracion = if (puntos.size >= 2) {
-            (puntos.last().tiempoMs - puntos.first().tiempoMs) / 1000
-        } else {
-            ruta.duracionS
-        }
+        val duracion = (puntos.last().tiempoMs - grabadaEn) / 1000
         val q = db.ruviQueries
         db.transaction {
-            q.insertarRuta(ruta.id, nombre, tipo, tarifa, distancia, duracion, grabadaEn)
-            puntos.forEachIndexed { i, p ->
+            val lineaId = when (destino) {
+                is DestinoTraza.Nueva -> {
+                    val id = Uuid.random().toString()
+                    q.insertarLinea(id, destino.nombre, destino.tipo, destino.tarifa)
+                    id
+                }
+                is DestinoTraza.Existente -> {
+                    checkNotNull(q.lineaPorId(destino.lineaId).executeAsOneOrNull()) { "La línea ya no está disponible." }
+                    destino.lineaId
+                }
+            }
+            q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave)
+            puntos.forEachIndexed { indice, punto ->
                 q.insertarPunto(
-                    ruta.id, i.toLong(), p.lat, p.lon, p.tiempoMs, p.precisionM?.toDouble()
+                    ruta.id, indice.toLong(), punto.lat, punto.lon, punto.tiempoMs, punto.precisionM?.toDouble()
                 )
             }
+            // Si el proceso se cierra durante el guardado, se persiste todo o se conserva el borrador.
+            q.eliminarBorrador()
         }
     }
 
     fun listar(): List<RutaResumen> =
-        db.ruviQueries.listarRutas().executeAsList().map {
+        db.ruviQueries.listarTrazas().executeAsList().map {
             RutaResumen(
-                it.id, it.nombre, it.tipo, it.tarifa, it.distancia_m,
-                it.duracion_s, it.grabada_en, it.estado_sync
+                linea = Linea(it.linea_id, it.nombre, it.tipo, it.tarifa),
+                traza = Traza(
+                    it.id, it.linea_id, it.distancia_m, it.duracion_s, it.grabada_en,
+                    it.estado_sync, Sentido.desde(it.sentido)
+                )
             )
         }
 
-    fun puntos(rutaId: String): List<PuntoGps> =
-        db.ruviQueries.puntosDeRuta(rutaId).executeAsList().map {
+    fun listarLineas(): List<Linea> =
+        db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
+
+    fun trazasParaSugerencia(): List<TrazaCandidata> =
+        db.ruviQueries.trazasParaSugerencia().executeAsList().groupBy { it.traza_id }.values.map { filas ->
+            TrazaCandidata(
+                filas.first().linea_id,
+                filas.map { PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat()) }
+            )
+        }
+
+    fun puntos(trazaId: String): List<PuntoGps> =
+        db.ruviQueries.puntosDeTraza(trazaId).executeAsList().map {
             PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat())
         }
 
-    fun eliminar(id: String) {
+    fun eliminar(trazaId: String) {
         db.transaction {
-            db.ruviQueries.eliminarPuntos(id)
-            db.ruviQueries.eliminarRuta(id)
+            db.ruviQueries.eliminarPuntos(trazaId)
+            db.ruviQueries.eliminarTraza(trazaId)
         }
     }
 }

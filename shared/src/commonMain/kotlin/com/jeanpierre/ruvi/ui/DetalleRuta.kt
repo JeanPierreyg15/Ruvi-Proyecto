@@ -50,10 +50,11 @@ fun DetalleRuta(
     onVolver: () -> Unit,
     onEliminar: () -> Unit
 ) {
-    var confirmaEliminar by rememberSaveable(ruta.id) { mutableStateOf(false) }
+    val (linea, traza) = ruta
+    var confirmaEliminar by rememberSaveable(traza.id) { mutableStateOf(false) }
     val colores = MaterialTheme.colorScheme
-    val tipo = TipoTransporte.desde(ruta.tipo)
-    val nombre = nombreVisible(ruta)
+    val tipo = TipoTransporte.desde(linea.tipo)
+    val nombre = nombreVisible(linea)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Box(Modifier.padding(horizontal = Espacio.corto)) {
             EncabezadoSecundario("Detalle de ruta", onVolver)
@@ -70,17 +71,18 @@ fun DetalleRuta(
             ) {
                 EtiquetaDetalle {
                     if (tipo != null) IconoTransporte(tipo, tipo.color(oscuro))
-                    Text(tipo?.etiqueta ?: ruta.tipo)
+                    Text(tipo?.etiqueta ?: linea.tipo)
                 }
-                EtiquetaDetalle { Text(tarifaVisible(ruta.tarifa)) }
+                EtiquetaDetalle { Text(tarifaVisible(linea.tarifa)) }
+                traza.sentido?.let { sentido -> EtiquetaDetalle { Text(sentido.etiqueta) } }
             }
             Surface(shape = MaterialTheme.shapes.large, color = colores.surfaceContainer) {
                 Row(
                     Modifier.fillMaxWidth().padding(Espacio.normal),
                     horizontalArrangement = Arrangement.spacedBy(Espacio.normal)
                 ) {
-                    EstadisticaDetalle("Distancia", formatoDistancia(ruta.distanciaM), Modifier.weight(1f))
-                    EstadisticaDetalle("Duración", formatoDuracion(ruta.duracionS), Modifier.weight(1f))
+                    EstadisticaDetalle("Distancia", formatoDistancia(traza.distanciaM), Modifier.weight(1f))
+                    EstadisticaDetalle("Duración", formatoDuracion(traza.duracionS), Modifier.weight(1f))
                 }
             }
             if (puntos.size >= 2) {
@@ -89,23 +91,23 @@ fun DetalleRuta(
                 else RutaCanvas(puntos, marcoMapa)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
-                Text(fechaRuta(ruta.grabadaEn), color = colores.onSurfaceVariant)
-                Text(estadoVisible(ruta.estadoSync), color = colores.onSurfaceVariant)
+                Text(fechaRuta(traza.grabadaEn), color = colores.onSurfaceVariant)
+                Text(estadoVisible(traza.estadoSync), color = colores.onSurfaceVariant)
             }
             OutlinedButton(
                 onClick = { confirmaEliminar = true },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .descripcionAccion("Eliminar ruta $nombre"),
+                    .descripcionAccion("Eliminar recorrido de $nombre"),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colores.error)
-            ) { Text("Eliminar ruta") }
+            ) { Text("Eliminar recorrido") }
         }
     }
 
     if (confirmaEliminar) {
         AlertDialog(
             onDismissRequest = { confirmaEliminar = false },
-            title = { Text("¿Eliminar esta ruta?") },
-            text = { Text("Se eliminará «$nombre» de este teléfono.") },
+            title = { Text("¿Eliminar este recorrido?") },
+            text = { Text("Se borrará el recorrido de «$nombre». La línea seguirá disponible.") },
             dismissButton = {
                 TextButton(
                     onClick = { confirmaEliminar = false },

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jeanpierre.ruvi.util.FiltroGps
 import com.jeanpierre.ruvi.util.distanciaTotalMetros
+import kotlin.uuid.Uuid
 
 class Grabador(
     private val ubicacion: UbicacionProvider,
@@ -44,10 +45,6 @@ class Grabador(
         borrador?.limpiar()
     }
 
-    fun limpiarBorrador() {
-        borrador?.limpiar()
-    }
-
     /**
      * Si quedaron puntos de una grabación anterior (proceso muerto), los carga
      * y deja la ruta en [pendiente] para que el usuario pueda guardarla.
@@ -59,7 +56,7 @@ class Grabador(
 
         puntos.addAll(recuperados)
         pendiente = Ruta(
-            id = "recuperada-${recuperados.first().tiempoMs}",
+            id = Uuid.random().toString(),
             puntos = recuperados,
             distanciaM = distanciaTotalMetros(recuperados),
             duracionS = (recuperados.last().tiempoMs - recuperados.first().tiempoMs) / 1000

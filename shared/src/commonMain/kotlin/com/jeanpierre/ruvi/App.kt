@@ -26,6 +26,7 @@ import com.jeanpierre.ruvi.ui.PantallaPrincipal
 import com.jeanpierre.ruvi.ui.requiereAvisoDePermisos
 import com.jeanpierre.ruvi.ui.sinConexion
 import com.jeanpierre.ruvi.ui.tema.TemaRuvi
+import com.jeanpierre.ruvi.util.sugerirLinea
 import kotlin.time.Clock
 
 @Composable
@@ -67,24 +68,23 @@ fun App(
 
         val pendiente = grabador.pendiente
         if (pendiente != null) {
-            val sugerencia = remember(pendiente.id, rutas) {
-                val nombres = rutas.map { it.nombre.trim().lowercase() }.toSet()
+            val lineas = remember(pendiente.id, rutas) { repositorio.listarLineas() }
+            val coincidencia = remember(pendiente.id, rutas) {
+                sugerirLinea(pendiente.puntos, repositorio.trazasParaSugerencia())
+            }
+            val nombreSugerido = remember(lineas) {
+                val nombres = lineas.map { it.nombre.trim().lowercase() }.toSet()
                 generateSequence(1) { it + 1 }.map { "Línea $it" }
                     .first { it.lowercase() !in nombres }
             }
             FormularioRuta(
                 ruta = pendiente,
-                nombreSugerido = sugerencia,
+                lineas = lineas,
+                coincidencia = coincidencia,
+                nombreSugerido = nombreSugerido,
                 oscuro = oscuro,
-                onGuardar = { nombre, tipo, tarifa ->
-                    repositorio.guardar(
-                        pendiente,
-                        nombre,
-                        tipo,
-                        tarifa,
-                        pendiente.puntos.firstOrNull()?.tiempoMs ?: 0L
-                    )
-                    grabador.limpiarBorrador()
+                onGuardar = { destino, sentido ->
+                    repositorio.guardar(pendiente, destino, sentido)
                     grabador.pendiente = null
                     rutas = repositorio.listar()
                 },
@@ -138,18 +138,18 @@ fun App(
                     onGrabar = { navegador.ir(Pantalla.Grabar) }
                 )
                 is Pantalla.Detalle -> {
-                    val resumen = rutas.firstOrNull { it.id == pantalla.id }
+                    val resumen = rutas.firstOrNull { it.traza.id == pantalla.id }
                     if (resumen == null) {
                         LaunchedEffect(pantalla.id) { navegador.atras() }
                     } else {
-                        val puntos = remember(resumen.id) { repositorio.puntos(resumen.id) }
+                        val puntos = remember(resumen.traza.id) { repositorio.puntos(resumen.traza.id) }
                         DetalleRuta(
                             ruta = resumen,
                             puntos = puntos,
                             oscuro = oscuro,
                             onVolver = { navegador.atras() },
                             onEliminar = {
-                                repositorio.eliminar(resumen.id)
+                                repositorio.eliminar(resumen.traza.id)
                                 rutas = repositorio.listar()
                                 navegador.atras()
                             }

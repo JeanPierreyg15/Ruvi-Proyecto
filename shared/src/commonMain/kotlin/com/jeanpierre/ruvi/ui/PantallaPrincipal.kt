@@ -65,7 +65,7 @@ fun PantallaPrincipal(
     val densidad = LocalDensity.current
     val mapaDisponible = motorMapaDisponible()
     val rutasMapa = remember(rutas) {
-        rutas.map { RutaMapa(it.id, nombreVisible(it), it.tipo, cargarPuntos(it.id)) }
+        rutas.map { RutaMapa(it.traza.id, nombreVisible(it.linea), it.linea.tipo, cargarPuntos(it.traza.id)) }
     }
     val visibles = remember(rutasMapa, filtros) {
         rutasMapa.filter { TipoTransporte.desde(it.tipo) in filtros }
@@ -159,14 +159,14 @@ fun PantallaPrincipal(
         }
     }
 
-    rutas.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
+    rutas.firstOrNull { it.traza.id == rutaSeleccionada }?.let { ruta ->
         ResumenRutaEnMapa(
             ruta = ruta,
             oscuro = oscuro,
             onCerrar = { rutaSeleccionada = null },
             onDetalle = {
                 rutaSeleccionada = null
-                onRutaClick(ruta.id)
+                onRutaClick(ruta.traza.id)
             }
         )
     }
@@ -224,8 +224,8 @@ private fun ResumenRutaEnMapa(
                 .padding(bottom = Espacio.amplio),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            Text(nombreVisible(ruta), style = MaterialTheme.typography.headlineSmall)
-            TipoTransporte.desde(ruta.tipo)?.let { tipo ->
+            Text(nombreVisible(ruta.linea), style = MaterialTheme.typography.headlineSmall)
+            TipoTransporte.desde(ruta.linea.tipo)?.let { tipo ->
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
                     verticalAlignment = Alignment.CenterVertically
@@ -235,13 +235,13 @@ private fun ResumenRutaEnMapa(
                 }
             }
             Text(
-                "${tarifaVisible(ruta.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
+                "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.traza.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
             Button(
                 onClick = onDetalle,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .descripcionAccion("Ver detalle de ${nombreVisible(ruta)}")
+                    .descripcionAccion("Ver detalle de ${nombreVisible(ruta.linea)}")
             ) {
                 Text("Ver detalle")
             }

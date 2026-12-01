@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
-import com.jeanpierre.ruvi.data.RutaResumen
+import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoSoles
 import kotlin.time.Instant
@@ -27,10 +27,10 @@ import kotlin.time.Instant
 internal fun tarifaVisible(tarifa: Double): String =
     if (tarifa == 0.0) "Sin tarifa" else formatoSoles(tarifa)
 
-internal fun nombreVisible(ruta: RutaResumen): String {
-    val tipo = TipoTransporte.desde(ruta.tipo) ?: return ruta.nombre
+internal fun nombreVisible(linea: Linea): String {
+    val tipo = TipoTransporte.desde(linea.tipo) ?: return linea.nombre
     val prefijo = Regex("^${tipo.clave}s?(?=$|[^\\p{L}])[\\s:–—-]*", RegexOption.IGNORE_CASE)
-    return ruta.nombre.trim().replaceFirst(prefijo, "").ifBlank { "Ruta sin nombre" }
+    return linea.nombre.trim().replaceFirst(prefijo, "").ifBlank { "Línea sin nombre" }
 }
 
 internal fun estadoVisible(estado: String): String = when (estado) {

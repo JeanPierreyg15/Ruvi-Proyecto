@@ -14,6 +14,7 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 2 | [`20261201000200_tablas_y_rls.sql`](migrations/20261201000200_tablas_y_rls.sql) | `perfiles`, `lineas`, `trazas`, `votos`, índices y políticas de acceso. |
    | 3 | [`20261201000300_perfil_al_registrarse.sql`](migrations/20261201000300_perfil_al_registrarse.sql) | Perfil automático para cada alta en Auth y perfiles para las cuentas anteriores. |
    | 4 | [`20261201000400_trazas_en_recuadro.sql`](migrations/20261201000400_trazas_en_recuadro.sql) | RPC `trazas_en_recuadro`, con geometría en GeoJSON. |
+   | 5 | [`20261201000500_sentido_de_traza.sql`](migrations/20261201000500_sentido_de_traza.sql) | Sentido opcional en trazas y en el resultado de la RPC. Si ya aplicaste B1, ejecuta solo este archivo nuevo. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
@@ -47,12 +48,12 @@ El rol administrativo del SQL Editor puede saltarse RLS. Para probar la lectura 
 begin;
 set local role anon;
 select id, nombre from public.lineas where ciudad = 'Ica';
-select id, linea_id, geom from public.trazas_en_recuadro(-75.75, -14.09, -75.71, -14.05);
+select id, linea_id, geom, sentido from public.trazas_en_recuadro(-75.75, -14.09, -75.71, -14.05);
 select has_table_privilege(current_user, 'public.lineas', 'INSERT') as anon_puede_insertar;
 rollback;
 ```
 
-Con el seed deben aparecer las dos líneas y trazas de ejemplo, y `anon_puede_insertar` debe ser `false`. La RPC recibe `oeste, sur, este, norte` en grados WGS84. Devuelve trazas completas que intersectan el recuadro, incluso si solo un segmento lo cruza.
+Con el seed deben aparecer las dos líneas y trazas de ejemplo, y `anon_puede_insertar` debe ser `false`. La RPC recibe `oeste, sur, este, norte` en grados WGS84. Devuelve trazas completas que intersectan el recuadro, incluso si solo un segmento lo cruza. El sentido puede ser `ida` (por defecto), `vuelta`, `circular` o `NULL`.
 
 Para comprobar el alta automática, crea una cuenta de prueba en **Authentication → Users** y comprueba en **Table Editor → perfiles** que aparece una fila con el mismo UUID. Usa una cuenta de prueba: `perfiles.nombre` es público y el trigger nunca copia el correo. Para probar RLS con dos cuentas, sustituye los UUID en este bloque por los de tus dos cuentas de prueba:
 
@@ -70,6 +71,30 @@ rollback;
 ```
 
 Una línea con trazas o votos asociados no se puede borrar directamente: así el dueño de la línea no puede borrar aportes de otras personas en cascada.
+
+Para probar un aporte de otra persona, usa los mismos dos UUID de prueba. La segunda cuenta debe poder aportar su traza sin poder cambiar la tarifa de la línea:
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = 'UUID-DE-LA-PRIMERA-CUENTA';
+insert into public.lineas (id, nombre, tipo, tarifa, creado_por)
+values ('83000000-0000-4000-8000-000000000001', 'Línea de prueba RLS', 'combi', 1.50, auth.uid());
+
+set local request.jwt.claim.sub = 'UUID-DE-LA-SEGUNDA-CUENTA';
+-- Debe devolver una fila, con sentido ida.
+insert into public.trazas (id, linea_id, usuario_id, geom, distancia_m, duracion_s)
+values (
+    gen_random_uuid(), '83000000-0000-4000-8000-000000000001', auth.uid(),
+    extensions.st_geomfromtext('LINESTRING(-75.731 -14.067,-75.728 -14.065)', 4326),
+    400, 180
+) returning id, sentido;
+
+-- Debe devolver cero filas.
+update public.lineas set tarifa = 3.00
+where id = '83000000-0000-4000-8000-000000000001' returning id;
+rollback;
+```
 
 ## Configuración de la app
 
