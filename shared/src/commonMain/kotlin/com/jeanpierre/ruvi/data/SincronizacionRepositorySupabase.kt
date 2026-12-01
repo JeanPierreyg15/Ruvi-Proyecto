@@ -70,8 +70,16 @@ internal class SincronizacionRepositorySupabase(
                     put("p_puntos", geometriaParaSubir(rutas.puntos(traza.id)))
                 })
             }
-            if (trabajo.borrar) q.eliminarTraza(trabajo.id)
-            else q.finalizarSincronizacion("sincronizado", null, 0, trabajo.id, 0)
+            if (trabajo.borrar) {
+                db.transaction {
+                    // Una descarga que ya recibió esta geometría no debe volver a mostrarla.
+                    q.registrarBorradoTrazaLocal(trabajo.id)
+                    q.eliminarTrazaRemota(trabajo.id)
+                    q.eliminarTraza(trabajo.id)
+                }
+            } else {
+                q.finalizarSincronizacion("sincronizado", null, 0, trabajo.id, 0)
+            }
         } catch (cancelacion: CancellationException) {
             registrarError(trabajo, "Se interrumpió la sincronización.")
             throw cancelacion

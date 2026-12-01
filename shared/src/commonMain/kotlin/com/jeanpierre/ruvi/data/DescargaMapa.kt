@@ -39,8 +39,8 @@ internal class DescargaMapa(
             if (porDescargar.isEmpty()) return@withLock ResultadoDescargaMapa.Exito
 
             val trazas = porDescargar.flatMap { zona ->
-                reunirPaginas<String?, RutaRemota>(null, { pagina, limite ->
-                    fuente.trazas(zona, cuenta, pagina, limite)
+                reunirPaginas("", { pagina, limite ->
+                    fuente.trazas(zona, cuenta, pagina.ifEmpty { null }, limite)
                 }, RutaRemota::id)
             }
             val desde = q.leerPreferencia(CURSOR_BORRADOS).executeAsOneOrNull()?.toLong() ?: 0L
@@ -83,7 +83,7 @@ internal class DescargaMapa(
         }
     }
 
-    private suspend fun <Cursor, Fila> reunirPaginas(
+    private suspend fun <Cursor : Comparable<Cursor>, Fila> reunirPaginas(
         desde: Cursor,
         cargar: suspend (Cursor, Int) -> List<Fila>,
         cursorDe: (Fila) -> Cursor
@@ -93,10 +93,10 @@ internal class DescargaMapa(
         do {
             currentCoroutineContext().ensureActive()
             val pagina = cargar(cursor, TAMANO_PAGINA)
+            val siguiente = pagina.lastOrNull()?.let(cursorDe) ?: return filas
+            check(siguiente > cursor) { "La página no avanzó." }
             filas.addAll(pagina)
             if (pagina.size < TAMANO_PAGINA) return filas
-            val siguiente = cursorDe(pagina.last())
-            check(siguiente != cursor) { "La página no avanzó." }
             cursor = siguiente
         } while (true)
     }

@@ -12,3 +12,7 @@ CREATE TABLE ZonaDescargada (
     descargada_en INTEGER NOT NULL,
     PRIMARY KEY (clave, cuenta)
 );
+
+CREATE TABLE BorradoTrazaLocal (
+    id TEXT NOT NULL PRIMARY KEY
+);

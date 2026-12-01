@@ -32,6 +32,10 @@ CREATE TABLE ZonaDescargada (
     PRIMARY KEY (clave, cuenta)
 );
 
+CREATE TABLE BorradoTrazaLocal (
+    id TEXT NOT NULL PRIMARY KEY
+);
+
 CREATE TABLE SincronizacionTraza (
     traza_id TEXT NOT NULL PRIMARY KEY REFERENCES Traza(id) ON DELETE CASCADE,
     usuario_id TEXT NOT NULL,
@@ -115,7 +119,8 @@ WHERE id = :id AND (nombre != :nombre OR tipo != :tipo OR tarifa != :tarifa);
 insertarTrazaRemota:
 INSERT OR IGNORE INTO TrazaRemota(id, linea_id, distancia_m, coordenadas, propia_de)
 SELECT :id, :linea, :distancia, :coordenadas, :propia
-WHERE NOT EXISTS (SELECT 1 FROM Traza WHERE id = :id);
+WHERE NOT EXISTS (SELECT 1 FROM Traza WHERE id = :id)
+  AND NOT EXISTS (SELECT 1 FROM BorradoTrazaLocal WHERE id = :id);
 
 actualizarTrazaRemota:
 UPDATE TrazaRemota
@@ -131,6 +136,9 @@ ORDER BY TrazaRemota.id;
 
 eliminarTrazaRemota:
 DELETE FROM TrazaRemota WHERE id = ?;
+
+registrarBorradoTrazaLocal:
+INSERT OR IGNORE INTO BorradoTrazaLocal(id) VALUES (?);
 
 eliminarLocalPublicado:
 DELETE FROM Traza WHERE id = :id AND (estado_sync = 'sincronizado' OR EXISTS (
