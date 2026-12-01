@@ -106,13 +106,15 @@ class RutaRepository(private val db: RuviDatabase) {
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
 
-    fun trazasParaSugerencia(): List<TrazaCandidata> =
-        db.ruviQueries.trazasParaSugerencia().executeAsList().groupBy { it.traza_id }.values.map { filas ->
+    fun trazasParaSugerencia(): List<TrazaCandidata> {
+        val locales = db.ruviQueries.trazasParaSugerencia().executeAsList().groupBy { it.traza_id }.values.map { filas ->
             TrazaCandidata(
                 filas.first().linea_id,
                 filas.map { PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat()) }
             )
         }
+        return locales + listarRemotas().map { TrazaCandidata(it.linea.id, it.puntos) }
+    }
 
     fun puntos(trazaId: String): List<PuntoGps> =
         db.ruviQueries.puntosDeTraza(trazaId).executeAsList().map {

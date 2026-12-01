@@ -131,7 +131,7 @@ fun FormularioRuta(
                 )
             }
             if (comparar) {
-                Text("Línea continua: tu grabación · Discontinua: traza guardada")
+                Text("Línea continua: tu grabación · Discontinua: traza de referencia")
             }
             Text(formatoDistancia(ruta.distanciaM), style = MaterialTheme.typography.titleMedium)
             if (usaExistente) {
