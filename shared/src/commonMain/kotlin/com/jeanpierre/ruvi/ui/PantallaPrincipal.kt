@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.EstadoVigencia
+import com.jeanpierre.ruvi.domain.VigenciaLinea
 import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
 import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
@@ -65,6 +69,7 @@ import kotlinx.coroutines.withContext
 fun PantallaPrincipal(
     rutas: List<RutaResumen>,
     remotas: List<RutaRemota>,
+    vigencias: Map<String, VigenciaLinea>,
     oscuro: Boolean,
     desconectado: Boolean,
     sincronizacion: SincronizacionRepository,
@@ -77,6 +82,7 @@ fun PantallaPrincipal(
     onGrabar: () -> Unit
 ) {
     var filtros by remember { mutableStateOf(TipoTransporte.entries.toSet()) }
+    var ocultarDudosas by rememberSaveable { mutableStateOf(false) }
     var rutaSeleccionada by remember { mutableStateOf<String?>(null) }
     var altoFiltros by remember { mutableIntStateOf(0) }
     var altoAcciones by remember { mutableIntStateOf(0) }
@@ -125,14 +131,18 @@ fun PantallaPrincipal(
             )
         }).distinctBy { it.id }
     }
-    val visibles = remember(rutasMapa, filtros) {
-        rutasMapa.filter { TipoTransporte.desde(it.linea.tipo) in filtros }
+    val visibles = remember(rutasMapa, filtros, ocultarDudosas, vigencias) {
+        rutasMapa.filter { ruta ->
+            TipoTransporte.desde(ruta.linea.tipo) in filtros &&
+                (!ocultarDudosas || vigencias[ruta.linea.id]?.estado != EstadoVigencia.DUDOSA)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
         if (mapaDisponible) {
             MapaRutas(
                 rutas = visibles,
+                vigencias = vigencias,
                 oscuro = oscuro,
                 desconectado = desconectado,
                 modifier = Modifier.fillMaxSize().semantics {
@@ -141,7 +151,8 @@ fun PantallaPrincipal(
                     customActions = visibles.asSequence().filter { it.puntos.size >= 2 }
                         .take(20)
                         .map { ruta ->
-                            CustomAccessibilityAction("Ver ruta ${ruta.nombre}. ${ruta.autoria}") {
+                            val vigencia = vigencias[ruta.linea.id]?.estado ?: EstadoVigencia.SIN_CONFIRMAR
+                            CustomAccessibilityAction("Ver ruta ${ruta.nombre}. ${ruta.autoria}. ${vigencia.etiqueta}") {
                                 rutaSeleccionada = ruta.id
                                 true
                             }
@@ -202,13 +213,21 @@ fun PantallaPrincipal(
                             )
                         }
                     }
-                    if (mapaDisponible) {
-                        TextButton(
-                            onClick = { solicitudActualizacion++ },
-                            enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando &&
-                                estado.value != EstadoMapa.Actualizando && estado.value != EstadoMapa.NoConfigurado,
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally)) {
+                        FilterChip(
+                            selected = ocultarDudosas,
+                            onClick = { ocultarDudosas = !ocultarDudosas },
+                            label = { Text("Ocultar dudosas") },
                             modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text(if (estado.value is EstadoMapa.Error) "Reintentar mapa" else "Actualizar mapa") }
+                        )
+                        if (mapaDisponible) {
+                            TextButton(
+                                onClick = { solicitudActualizacion++ },
+                                enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando &&
+                                    estado.value != EstadoMapa.Actualizando && estado.value != EstadoMapa.NoConfigurado,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(if (estado.value is EstadoMapa.Error) "Reintentar mapa" else "Actualizar mapa") }
+                        }
                     }
                 }
             }
@@ -232,9 +251,10 @@ fun PantallaPrincipal(
         }
     }
 
-    rutasMapa.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
+    visibles.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
         ResumenRutaEnMapa(
             ruta = ruta,
+            vigencia = vigencias[ruta.linea.id]?.estado ?: EstadoVigencia.SIN_CONFIRMAR,
             oscuro = oscuro,
             onCerrar = { rutaSeleccionada = null },
             onVerLinea = {
@@ -311,6 +331,7 @@ private fun FiltroTransporte(
 @Composable
 private fun ResumenRutaEnMapa(
     ruta: RutaMapa,
+    vigencia: EstadoVigencia,
     oscuro: Boolean,
     onCerrar: () -> Unit,
     onVerLinea: () -> Unit,
@@ -330,6 +351,7 @@ private fun ResumenRutaEnMapa(
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
             Text(ruta.nombre, style = MaterialTheme.typography.headlineSmall)
+            ChipVigencia(vigencia)
             Text(ruta.autoria, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TipoTransporte.desde(ruta.linea.tipo)?.let { tipo ->
                 Row(

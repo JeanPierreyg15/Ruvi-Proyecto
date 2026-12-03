@@ -175,6 +175,7 @@ fun App(
                     PantallaPrincipal(
                         rutas = rutasVisibles.filterNot { it.borradoPendiente },
                         remotas = remotas,
+                        vigencias = vigencias,
                         oscuro = oscuro,
                         desconectado = desconectado,
                         sincronizacion = sincronizacion,

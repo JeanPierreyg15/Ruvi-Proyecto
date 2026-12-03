@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeanpierre.ruvi.domain.Linea
+import com.jeanpierre.ruvi.domain.EstadoVigencia
+import com.jeanpierre.ruvi.domain.VigenciaLinea
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.RecuadroMapa
 import com.jeanpierre.ruvi.domain.ZonaMapa
@@ -49,6 +51,7 @@ data class RutaMapa(
 @Composable
 fun MapaRutas(
     rutas: List<RutaMapa>,
+    vigencias: Map<String, VigenciaLinea>,
     oscuro: Boolean,
     desconectado: Boolean,
     modifier: Modifier = Modifier,
@@ -83,17 +86,21 @@ fun MapaRutas(
                     LineString(ruta.puntos.map { Position(longitude = it.lon, latitude = it.lat) })
                 }
                 val fuente = rememberGeoJsonSource(GeoJsonData.Features(linea))
+                val dudosa = vigencias[ruta.linea.id]?.estado == EstadoVigencia.DUDOSA
+                val guiones = if (dudosa) const(listOf<Number>(2.5, 1.5)) else null
                 LineLayer(
                     id = "borde-${ruta.id}",
                     source = fuente,
                     color = const(colorBorde(oscuro)),
-                    width = const(if (ruta.propia) 10.dp else 6.dp)
+                    width = const(if (ruta.propia) 10.dp else 6.dp),
+                    opacity = const(if (dudosa) 0.35f else 1f)
                 )
                 LineLayer(
                     id = "ruta-${ruta.id}",
                     source = fuente,
                     color = const(colorTipo(ruta.linea.tipo, oscuro)),
                     width = const(if (ruta.propia) 6.dp else 4.dp),
+                    dasharray = guiones,
                     hitPadding = 14.dp,
                     onClick = {
                         onRutaClick(ruta.id)
