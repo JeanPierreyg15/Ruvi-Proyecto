@@ -48,6 +48,7 @@ fun PantallaMisAportes(
     onReintentar: (String) -> Unit,
     onDescartar: (String) -> Unit,
     onRutaClick: (String) -> Unit,
+    onVerLinea: (String) -> Unit,
     onGrabar: () -> Unit
 ) {
     var confirmarDescarte by remember(cuenta) { mutableStateOf<String?>(null) }
@@ -109,6 +110,7 @@ fun PantallaMisAportes(
                     ruta, oscuro,
                     onReintentar = if (errorPropio && !ruta.errorPermanente) ({ onReintentar(ruta.traza.id) }) else null,
                     onDescartar = if (errorPropio && !ruta.borradoPendiente) ({ confirmarDescarte = ruta.traza.id }) else null,
+                    onVerLinea = { onVerLinea(ruta.linea.id) },
                     onClick = { onRutaClick(ruta.traza.id) }
                 )
             }
@@ -147,6 +149,7 @@ private fun TarjetaAporte(
     oscuro: Boolean,
     onReintentar: (() -> Unit)?,
     onDescartar: (() -> Unit)?,
+    onVerLinea: () -> Unit,
     onClick: () -> Unit
 ) {
     val colores = MaterialTheme.colorScheme
@@ -206,6 +209,7 @@ private fun TarjetaAporte(
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
+                TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver línea y votar") }
                 if (onReintentar != null) {
                     TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Reintentar")

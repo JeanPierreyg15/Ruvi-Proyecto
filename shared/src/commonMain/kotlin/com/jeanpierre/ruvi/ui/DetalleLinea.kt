@@ -2,35 +2,209 @@ package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.jeanpierre.ruvi.data.VotoRepository
+import com.jeanpierre.ruvi.domain.EstadoVigencia
+import com.jeanpierre.ruvi.domain.EstadoVoto
 import com.jeanpierre.ruvi.domain.Linea
+import com.jeanpierre.ruvi.domain.MiVoto
+import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
+import com.jeanpierre.ruvi.domain.Sentido
+import com.jeanpierre.ruvi.domain.SincronizacionRepository
+import com.jeanpierre.ruvi.domain.VigenciaLinea
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
+import com.jeanpierre.ruvi.util.formatoDistancia
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal data class RecorridoLinea(val id: String, val sentido: Sentido?, val distanciaM: Double, val puntos: List<PuntoGps>)
 
 @Composable
 internal fun DetalleLinea(
-    linea: Linea, cuenta: String?, desconectado: Boolean, fotos: ServiciosFotos, onVolver: () -> Unit
+    linea: Linea,
+    recorridos: List<RecorridoLinea>,
+    vigencia: VigenciaLinea?,
+    cuenta: String?,
+    cuentaVerificada: String?,
+    desconectado: Boolean,
+    oscuro: Boolean,
+    fotos: ServiciosFotos,
+    votos: VotoRepository,
+    sincronizacion: SincronizacionRepository,
+    onVotar: (Boolean) -> Unit,
+    onVolver: () -> Unit
 ) {
+    var sentido by rememberSaveable(linea.id) { mutableStateOf<String?>(null) }
+    var seleccionado by rememberSaveable(linea.id) { mutableStateOf<String?>(null) }
+    var revision by remember(linea.id) { mutableIntStateOf(0) }
+    var actualizando by remember(linea.id) { mutableStateOf(false) }
+    var errorLinea by remember(linea.id) { mutableStateOf<String?>(null) }
+    var errorMiVoto by remember(linea.id, cuentaVerificada) { mutableStateOf<String?>(null) }
+    val consulta = remember(linea.id, cuenta, votos) { cuenta?.let { votos.observarMiVoto(linea.id, it) } }
+    val miVoto = consulta?.collectAsState(null)?.value
+    val filtrados = remember(recorridos, sentido) {
+        recorridos.filter { sentido == null || (it.sentido?.clave ?: "sin_sentido") == sentido }
+    }
+    val traza = filtrados.firstOrNull { it.id == seleccionado } ?: filtrados.firstOrNull()
+
+    LaunchedEffect(linea.id, desconectado, revision) {
+        if (desconectado) {
+            actualizando = false
+            return@LaunchedEffect
+        }
+        actualizando = true
+        errorLinea = null
+        val resultado = withContext(Dispatchers.IO) { sincronizacion.descargarLinea(linea) }
+        errorLinea = when (resultado) {
+            ResultadoDescargaMapa.Exito -> null
+            ResultadoDescargaMapa.NoConfigurada -> "La descarga de líneas no está configurada."
+            is ResultadoDescargaMapa.Error -> resultado.mensaje
+        }
+        actualizando = false
+    }
+    LaunchedEffect(linea.id, cuentaVerificada, desconectado, revision) {
+        if (!desconectado && cuentaVerificada != null) {
+            errorMiVoto = withContext(Dispatchers.IO) { votos.actualizarMiVoto(linea.id, cuentaVerificada) }
+        }
+    }
+
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         EncabezadoSecundario("Detalle de línea", onVolver)
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(Espacio.normal),
+        LazyColumn(
+            contentPadding = PaddingValues(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            Text(nombreVisible(linea), style = MaterialTheme.typography.headlineMedium)
-            val tipo = TipoTransporte.desde(linea.tipo)?.etiqueta ?: linea.tipo
-            Text("$tipo · ${tarifaVisible(linea.tarifa)}")
-            GaleriaFotos(fotos, linea.id, cuenta, desconectado)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                    Text(nombreVisible(linea), style = MaterialTheme.typography.headlineMedium)
+                    val tipo = TipoTransporte.desde(linea.tipo)?.etiqueta ?: linea.tipo
+                    Text("$tipo · ${tarifaVisible(linea.tarifa)}")
+                    ChipVigencia(vigencia?.estado ?: EstadoVigencia.SIN_CONFIRMAR)
+                    if (vigencia == null) {
+                        Text("Sin resumen reciente de votos.")
+                    } else {
+                        val cantidad = vigencia.cantidad
+                        Text(if (cantidad == 1L) "1 voto reciente" else "$cantidad votos recientes")
+                        Text(vigencia.ultimoMs?.let { "Último voto: ${fechaRuta(it)}" } ?: "Todavía no hay votos recientes.")
+                    }
+                    PanelVoto(miVoto, desconectado, onVotar) {
+                        if (cuenta != null) votos.reintentar(linea.id, cuenta)
+                    }
+                    when {
+                        desconectado -> Text("Sin conexión. Se muestran los datos guardados.")
+                        actualizando -> Text("Actualizando línea…")
+                        errorLinea != null || errorMiVoto != null -> {
+                            errorLinea?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            errorMiVoto?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                            TextButton(onClick = { revision++ }) { Text("Reintentar consulta") }
+                        }
+                    }
+                }
+            }
+            item {
+                Text("Recorridos", style = MaterialTheme.typography.titleLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)) {
+                    val opciones = listOf(null to "Todos") + Sentido.entries.map { it.clave to it.etiqueta } +
+                        listOf("sin_sentido" to "Sin sentido")
+                    opciones.forEach { (clave, nombre) ->
+                        FilterChip(
+                            selected = sentido == clave,
+                            onClick = { sentido = clave; seleccionado = null },
+                            label = { Text(nombre) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+                if (traza == null) Text("No hay recorridos guardados para esta selección.")
+                else {
+                    val marco = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large)
+                    if (!desconectado && motorMapaDisponible()) MapaRuta(traza.puntos, oscuro, marco)
+                    else RutaCanvas(traza.puntos, marco)
+                }
+            }
+            itemsIndexed(filtrados, key = { _, recorrido -> recorrido.id }) { indice, recorrido ->
+                FilterChip(
+                    selected = recorrido.id == traza?.id,
+                    onClick = { seleccionado = recorrido.id },
+                    label = { Text("${indice + 1}. ${recorrido.sentido?.etiqueta ?: "Sin sentido"} · ${formatoDistancia(recorrido.distanciaM)}") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                )
+            }
+            item { GaleriaFotos(fotos, linea.id, cuenta, desconectado) }
+        }
+    }
+}
+
+@Composable
+internal fun ChipVigencia(estado: EstadoVigencia) {
+    val colores = MaterialTheme.colorScheme
+    val (fondo, texto) = when (estado) {
+        EstadoVigencia.VIGENTE -> colores.primaryContainer to colores.onPrimaryContainer
+        EstadoVigencia.DUDOSA -> colores.tertiaryContainer to colores.onTertiaryContainer
+        EstadoVigencia.SIN_CONFIRMAR -> colores.surfaceVariant to colores.onSurfaceVariant
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = fondo, contentColor = texto) {
+        Text(estado.etiqueta, Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
+            style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun PanelVoto(miVoto: MiVoto?, desconectado: Boolean, onVotar: (Boolean) -> Unit, onReintentar: () -> Unit) {
+    Text("¿Esta línea sigue vigente?", style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+        listOf(true to "Sigue vigente", false to "Ya no").forEach { (vigente, etiqueta) ->
+            FilterChip(
+                selected = miVoto?.vigente == vigente,
+                onClick = { onVotar(vigente) },
+                label = { Text(etiqueta) },
+                modifier = Modifier.heightIn(min = 48.dp)
+            )
+        }
+    }
+    if (miVoto != null) {
+        val estado = when (miVoto.estado) {
+            EstadoVoto.PENDIENTE -> if (desconectado) "Voto pendiente hasta recuperar la conexión." else "Voto pendiente de sincronizar."
+            EstadoVoto.SUBIENDO -> "Enviando voto…"
+            EstadoVoto.SUBIDO -> "Tu voto está registrado."
+            EstadoVoto.ERROR -> miVoto.mensaje ?: "No se pudo enviar el voto."
+        }
+        Text(estado, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (miVoto.estado == EstadoVoto.ERROR && !miVoto.permanente) {
+            TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reintentar voto") }
         }
     }
 }

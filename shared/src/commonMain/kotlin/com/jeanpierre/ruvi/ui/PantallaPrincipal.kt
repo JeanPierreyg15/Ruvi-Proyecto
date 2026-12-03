@@ -344,7 +344,7 @@ private fun ResumenRutaEnMapa(
                 "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
-            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver fotos de la línea") }
+            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver línea y votar") }
             if (ruta.propia && ruta.local) {
                 Button(
                     onClick = onDetalle,

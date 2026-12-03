@@ -23,7 +23,7 @@ enum class MotivoAcceso(val solicitud: String, val aviso: String?) {
     ),
     VOTAR(
         "Para votar si esta línea sigue vigente, inicia sesión",
-        "Los votos de vigencia todavía no están disponibles."
+        "Ya puedes elegir «Sigue vigente» o «Ya no» para esta línea."
     )
 }
 

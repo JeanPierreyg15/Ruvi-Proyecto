@@ -69,7 +69,7 @@ fun DetalleRuta(
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
             Text(nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver fotos de la línea") }
+            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver línea y votar") }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
                 verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
@@ -110,10 +110,6 @@ fun DetalleRuta(
                             modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Subir ruta")
                         ) { Text("Subir ruta") }
                     }
-                    OutlinedButton(
-                        onClick = { onSolicitarAccion(MotivoAcceso.VOTAR) },
-                        modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Votar vigencia")
-                    ) { Text("Votar vigencia") }
                 }
             }
             if (puedeEliminar) {
