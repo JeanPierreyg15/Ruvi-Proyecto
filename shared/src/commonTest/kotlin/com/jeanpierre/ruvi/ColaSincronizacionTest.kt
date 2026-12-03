@@ -3,6 +3,9 @@ package com.jeanpierre.ruvi
 import app.cash.sqldelight.db.SqlDriver
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.SincronizacionRepositorySupabase
+import com.jeanpierre.ruvi.data.esRechazoPermanente
+import com.jeanpierre.ruvi.data.hayPendientesDeOtraCuenta
+import com.jeanpierre.ruvi.data.visiblesPara
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.Conectividad
@@ -162,6 +165,100 @@ abstract class ColaSincronizacionTest {
         assertFalse(repo.solicitarBorrado(id, null))
         assertTrue(repo.solicitarBorrado(id, "dueña"))
         assertTrue(repo.pendientes("dueña").isEmpty())
+        assertTrue(rutas.listar().isEmpty())
+    }
+
+    @Test
+    fun laPrimeraCuentaAdoptaLasRutasAunqueNoHayaConexion() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val invitada = guardarRuta(rutas)
+        val deB = guardarRuta(rutas, "B")
+        val subidas = mutableListOf<String>()
+        val repo = SincronizacionRepositorySupabase(db) { _, datos ->
+            subidas += datos.getValue("p_usuario_id").jsonPrimitive.content
+        }
+        val auth = AuthDePrueba()
+        val red = RedDePrueba()
+        SincronizadorRutas(repo, auth, red, backgroundScope)
+        auth.sesion.value = EstadoSesion.Autenticada(null, "A")
+        runCurrent()
+        assertTrue(subidas.isEmpty())
+        assertEquals("A", rutas.listar().single { it.traza.id == invitada }.usuarioId)
+
+        auth.sesion.value = EstadoSesion.Autenticada(null, "B")
+        red.conectada.value = true
+        runCurrent()
+        assertEquals(listOf("B"), subidas)
+        assertTrue(repo.pendientes("B").isEmpty())
+        assertEquals(invitada, repo.pendientes("A").single().id)
+        assertEquals(deB, rutas.listar().visiblesPara("B").single().traza.id)
+        assertTrue(rutas.listar().hayPendientesDeOtraCuenta("B"))
+        assertFalse(rutas.listar().hayPendientesDeOtraCuenta("A"))
+        assertTrue(rutas.listar().visiblesPara(null).isEmpty())
+
+        auth.sesion.value = EstadoSesion.Autenticada(null, "A")
+        runCurrent()
+        assertEquals(listOf("B", "A"), subidas)
+    }
+
+    @Test
+    fun elFiltroIncluyeInvitadasYElBannerSoloDetectaPendientesAjenos() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val invitada = guardarRuta(rutas)
+        val deA = guardarRuta(rutas, "A")
+        val deB = guardarRuta(rutas, "B")
+        val repo = SincronizacionRepositorySupabase(db) { _, _ -> }
+        repo.procesar(repo.pendientes("B").single(), "B")
+        val todas = rutas.listar()
+        assertEquals(setOf(invitada, deA), todas.visiblesPara("A").map { it.traza.id }.toSet())
+        assertEquals(setOf(invitada, deB), todas.visiblesPara("B").map { it.traza.id }.toSet())
+        assertEquals(invitada, todas.visiblesPara(null).single().traza.id)
+        assertFalse(todas.hayPendientesDeOtraCuenta("A"))
+        assertTrue(todas.hayPendientesDeOtraCuenta("B"))
+        assertTrue(todas.hayPendientesDeOtraCuenta(null))
+    }
+
+    @Test
+    fun descartarUnaSubidaInciertaEncolaSoloElBorradoDelDueno() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas, "A")
+        val llamadas = mutableListOf<String>()
+        val repo = SincronizacionRepositorySupabase(db) { funcion, _ ->
+            llamadas += funcion
+            if (funcion == "subir_traza") error("Sin respuesta")
+        }
+        assertFalse(repo.descartarSubida(id, "A"))
+        repo.procesar(repo.pendientes("A").single(), "A")
+        assertFalse(rutas.listar().single().errorPermanente)
+        assertFalse(repo.descartarSubida(id, "B"))
+        assertTrue(repo.descartarSubida(id, "A"))
+        assertFalse(repo.descartarSubida(id, "A"))
+        assertTrue(repo.pendientes("B").isEmpty())
+        val borrado = repo.pendientes("A").single()
+        assertTrue(borrado.borrar)
+        repo.procesar(borrado, "A")
+        assertEquals(listOf("subir_traza", "borrar_traza"), llamadas)
+        assertTrue(rutas.listar().isEmpty())
+    }
+
+    @Test
+    fun unRechazoDefinitivoNoSeReintentaYSePuedeDescartarLocalmente() = conBase { _, db ->
+        assertTrue(esRechazoPermanente("22023"))
+        assertTrue(esRechazoPermanente("23514"))
+        assertTrue(esRechazoPermanente("42501"))
+        assertFalse(esRechazoPermanente("PGRST202"))
+        assertFalse(esRechazoPermanente(null))
+
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas, "A")
+        val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
+        db.ruviQueries.tomarSincronizacion(id)
+        db.ruviQueries.finalizarSincronizacion("error", "Rechazada", 0, 1, 0, id, 0)
+        repo.reintentar(id, "A")
+        assertTrue(repo.pendientes("A").isEmpty())
+        assertTrue(rutas.listar().single().errorPermanente)
+        assertTrue(repo.descartarSubida(id, "A"))
+        assertTrue(rutas.puntos(id).isEmpty())
         assertTrue(rutas.listar().isEmpty())
     }
 

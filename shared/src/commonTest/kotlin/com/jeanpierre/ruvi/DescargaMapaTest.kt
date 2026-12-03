@@ -42,18 +42,23 @@ abstract class DescargaMapaTest {
     )
 
     @Test
-    fun migraDesdeB4aSinPerderTrazasNiEstadoDeSubida() = conBase { driver, db ->
-        driver.execute(null, "DROP TABLE TrazaRemota", 0)
-        driver.execute(null, "DROP TABLE ZonaDescargada", 0)
-        driver.execute(null, "DROP TABLE BorradoTrazaLocal", 0)
+    fun migraDesdeB4bYConservaElPropietarioConocido() = conBase { driver, db ->
         val rutas = RutaRepository(db)
         rutas.guardar(grabacion("local"), DestinoTraza.Nueva("Combi 6", "combi", 1.0), Sentido.IDA, "cuenta")
         val subida = SincronizacionRepositorySupabase(db) { _, _ -> }
         subida.procesar(subida.pendientes("cuenta").single(), "cuenta")
+        rutas.guardar(grabacion("invitada"), DestinoTraza.Nueva("Micro 7", "micro", 2.0), Sentido.IDA)
+        driver.execute(null, "DROP VIEW ColaTrazas", 0)
+        driver.execute(null, "CREATE VIEW ColaTrazas AS SELECT id FROM Traza", 0)
+        driver.execute(null, "DROP INDEX Traza_usuario_id_idx", 0)
+        driver.execute(null, "ALTER TABLE Traza DROP COLUMN usuario_id", 0)
+        driver.execute(null, "ALTER TABLE SincronizacionTraza DROP COLUMN error_permanente", 0)
 
-        RuviDatabase.Schema.migrate(driver, 2, 3)
-
-        assertEquals("sincronizado", rutas.listar().single().traza.estadoSync)
+        RuviDatabase.Schema.migrate(driver, 3, RuviDatabase.Schema.version)
+        val local = rutas.listar().single { it.traza.id == "local" }
+        assertEquals("sincronizado", local.traza.estadoSync)
+        assertEquals("cuenta", local.usuarioId)
+        assertNull(rutas.listar().single { it.traza.id == "invitada" }.usuarioId)
         assertEquals(puntos, rutas.puntos("local"))
         val fuente = FuenteDePrueba(listOf(remota("comunidad")))
         assertEquals(ResultadoDescargaMapa.Exito, repositorio(db, fuente).descargarMapa(listOf(zona), null))

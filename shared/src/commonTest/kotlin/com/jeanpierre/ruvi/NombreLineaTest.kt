@@ -1,13 +1,28 @@
 package com.jeanpierre.ruvi
 
+import com.jeanpierre.ruvi.domain.Linea
+import com.jeanpierre.ruvi.util.lineaDuplicada
 import com.jeanpierre.ruvi.util.nombresDeLineaParecidos
 import com.jeanpierre.ruvi.util.normalizarNombreLinea
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NombreLineaTest {
+    @Test
+    fun detectaElMismoNombreYTipoSinConfundirLineasParecidas() {
+        val micro = Linea("micro", "Micro San Joaquín", "micro", 2.0)
+        val combi = Linea("combi", "Combi San Joaquín", "combi", 1.5)
+        val catalogo = listOf(micro, combi)
+        assertEquals(combi, lineaDuplicada(" san-joaquin ", "combi", catalogo))
+        assertEquals(micro, lineaDuplicada("MICROS: San Joaquín", "micro", catalogo))
+        assertNull(lineaDuplicada("San Joaqin", "micro", catalogo))
+        assertNull(lineaDuplicada("San Joaquín", "colectivo", catalogo))
+        assertNull(lineaDuplicada("Combi", "combi", catalogo))
+    }
+
     @Test
     fun normalizaAcentosYDetectaErroresMenores() {
         assertEquals("sanjoaquin", normalizarNombreLinea(" San Joaquín "))

@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | B4a probada; descarga pública y caché en Android (B4b), pendiente de verificar con el proyecto alojado |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | B4a y B4b probadas; B4c implementada en Android para varias cuentas en un teléfono |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -115,12 +115,12 @@ Flujo actual:
 5. El formulario permite usar una línea existente, local o descargada, o crear otra. El repositorio conserva el UUID de la línea seleccionada, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, las trazas locales y descargadas comparten filtros. Tocar una abre una hoja con nombre, tipo, tarifa, distancia y autoría («Tuya» u «Otra persona»). «Ver detalle» está disponible desde el mapa para las trazas propias grabadas en ese teléfono; Mis rutas sigue mostrando las grabaciones locales.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
-8. Leer el mapa, grabar y guardar son acciones de invitado. Ajustes → Cuenta permite iniciar y cerrar sesión. Con sesión y conexión, Ruvi sube las trazas pendientes. Mis rutas muestra el estado y permite reintentar. Una traza se vincula a la cuenta con la que se guardó o, si se guardó como invitado, a la del primer intento de subida. Solo esa cuenta puede borrarla; si pudo llegar a la nube, el borrado se sincroniza por la misma cola. «Votar vigencia» sigue pendiente de C2.
+8. Leer el mapa, grabar y guardar son acciones de invitado. La primera cuenta que inicia sesión adopta las trazas de invitado, aunque todavía no pueda subirlas. Mis rutas muestra solo las trazas de esa cuenta y las de invitado. Los aportes de otra cuenta permanecen guardados; su copia pública, si ya se descargó, se puede ver en el mapa. Si se cierra sesión con rutas sin subir, Ruvi pide confirmación. «Votar vigencia» sigue pendiente de C2.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
-- `Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido, estado_sync)` pertenece a una línea. El sentido es opcional y el valor por defecto es `ida`.
-- `SincronizacionTraza` guarda la cuenta, el estado efectivo, los intentos, el próximo intento, el último error y el borrado pendiente. La vista `ColaTrazas` conserva como pendientes las trazas de B3 que aún no tienen una fila de sincronización.
+- `Traza` pertenece a una línea y tiene `usuario_id` nullable: `NULL` indica invitado. El sentido es opcional y el valor por defecto es `ida`. El modelo local guarda cada ruta como una traza, sin una tabla `Ruta` separada.
+- `SincronizacionTraza` guarda el estado efectivo, intentos, el próximo intento, el último error, si es permanente y el borrado pendiente. Conserva la cuenta de la operación; el dueño de `Traza` es la fuente para seleccionar trabajos y mostrar aportes.
 - `TrazaRemota` guarda geometrías descargadas por UUID, separadas de las grabaciones y sin tiempos ni precisión de los puntos. `ZonaDescargada` guarda la vigencia por zona y sesión. `BorradoTrazaLocal` impide que una respuesta atrasada vuelva a mostrar una traza borrada desde el teléfono. El cursor global de borrados se guarda en `Preferencia`.
 - `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
 - `Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync)`, único por usuario y línea.
@@ -134,7 +134,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 - **MapLibre Compose cambió su API** entre versiones. Con la 0.20.0 se usa `rememberMapState(baseStyle = BaseStyle.Uri(...), initialCameraPosition = CameraPosition(center = Position(...), zoom = ...)) { ...capas... }` y luego `MaplibreMap(state = estado, modifier = ...)`. `CameraPosition` usa `center`, `bearing`, `pitch`, `padding` (no `target`). Ya **no existe** `rememberCameraState`. Los paquetes empiezan con `org.maplibre.compose...` (no `dev.sargunv...`). Los tipos `LineString` y `Position` vienen de `org.maplibre.spatialk.geojson`.
 - **El mapa necesita un runtime nativo aparte en Android.** Sin él la app se cierra con `UnsatisfiedLinkError: libmaplibre-native-c.so not found`. Hay que agregar `runtimeOnly` de `org.maplibre.compose:maplibre-compose-runtime-opengl-android` con **la misma versión** que la librería. Se eligió OpenGL por compatibilidad con el emulador.
 - **El emulador arranca ubicado en California.** Antes de grabar, fijar la ubicación en Ica (`-14.0678, -75.7286`) en Extended controls → Location, o la ruta tendrá un salto de miles de kilómetros.
-- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm` y B4b incluye `2.sqm`; ambas se pueden instalar conservando datos desde B3.
+- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm`, B4b `2.sqm` y B4c `3.sqm`. Se puede actualizar conservando datos desde B3.
 - **Android 12 o superior** no permite arrancar un servicio de ubicación desde segundo plano: la grabación solo se inicia con la app visible.
 - **Fabricantes como Xiaomi, Huawei u Oppo** pueden matar el servicio por ahorro de batería. Hay que avisar al usuario que excluya Ruvi de la optimización.
 - **Binarios de 32 bits (armeabi-v7a):** versiones anteriores del motor de MapLibre no los incluían. La 0.20.0 parece incluirlos (confirmar en un celular real).
@@ -152,7 +152,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0–B4a están terminadas y probadas por el autor; las migraciones hasta la 6 están aplicadas en Supabase. B4b está implementada en Android; falta aplicar la migración 7 y verificarla con dos cuentas en el proyecto alojado.
+Las fases A y U están terminadas en Android. B0–B4b están terminadas y probadas por el autor; las migraciones hasta la 7 están aplicadas en Supabase. B4c está implementada; queda la prueba manual con dos cuentas en el mismo emulador. B5 queda en pausa hasta la confirmación «continúa con B5».
 
 ### Fase A: MVP local (completada)
 
@@ -221,7 +221,13 @@ La migración [`20261201000600_sincronizar_trazas.sql`](supabase/migrations/2026
 
 **B4b. Descarga (implementada en Android).** El mapa consulta las zonas visibles desde zoom 12, tras 400 ms con la cámara quieta. Los recuadros se redondean hacia fuera y se reutilizan por 15 minutos para el mismo nivel de detalle y sesión. «Actualizar mapa» fuerza la consulta, incluida la del cursor global de borrados. Las trazas descargadas son de solo lectura en el mapa y las propias se deduplican por UUID. Las trazas de la caché también sirven como referencia al sugerir una línea: los dos extremos deben quedar a menos de 150 m de la misma traza. Sin conexión, se pueden ver los recorridos sobre un fondo local, sin descarga de teselas.
 
-Aplica solo [`20261201000700_descargar_trazas.sql`](supabase/migrations/20261201000700_descargar_trazas.sql) en **SQL Editor**. La RPC devuelve un `LineString` simplificado y `es_tuya`, sin UUID del autor ni tiempos de la grabación. La tabla `trazas_borradas` expone en lectura pública solo `orden` y `traza_id`; la app escribe los borrados por la RPC autorizada. Pasaron la compilación de Android, 36 pruebas de host y la revisión de las RPC con PostGIS local. Los pasos con dos cuentas están en [`supabase/README.md`](supabase/README.md#comprobar-b4b).
+La migración [`20261201000700_descargar_trazas.sql`](supabase/migrations/20261201000700_descargar_trazas.sql) ya está aplicada. La RPC devuelve un `LineString` simplificado y `es_tuya`, sin UUID del autor ni tiempos de la grabación. La tabla `trazas_borradas` expone en lectura pública solo `orden` y `traza_id`. El autor confirmó el flujo de B4b en el proyecto alojado.
+
+**B4c. Varias cuentas (implementada en Android).** Instala encima de B4b: `3.sqm` conserva el dueño conocido de las trazas existentes y deja como invitadas las que no lo tenían. No hay SQL nuevo para Supabase. En los errores recuperables, Mis rutas permite reintentar; un rechazo definitivo permite descartar. Después de un intento de resultado incierto, descartar pone el borrado en cola para que no quede una copia en la nube. La pestaña «Nueva» sugiere cambiar a «Línea existente» si coincide el nombre normalizado y el tipo; guardar una nueva sigue permitido.
+
+**Verificación de B4c:** compilación Android y 41 pruebas de host aprobadas. La migración 7 ya limita el registro público de borrados a `traza_id` y `orden`; se comprobó para ambos roles públicos en PostGIS local.
+
+**Prueba manual de B4c:** graba como invitado e inicia sesión con A para comprobar la adopción. Con A, graba en modo avión, confirma el aviso al cerrar sesión y vuelve a conectarte con B. B no debe ver la grabación pendiente de A en Mis rutas ni subirla; solo verá el aviso discreto de que hay pendientes de otra cuenta. Al volver a A reaparece y se sincroniza. Prueba también un nombre y tipo ya descargado en «Nueva» y verifica que «Usar línea existente» preselecciona su UUID.
 
 **B5. Fotos opcionales** de la línea con Supabase Storage.
 
