@@ -19,6 +19,7 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 7 | [`20261201000700_descargar_trazas.sql`](migrations/20261201000700_descargar_trazas.sql) | Lectura paginada y simplificada del recuadro, y cursor público de borrados. Si ya aplicaste hasta la 6, ejecuta solo la 7 para B4b. |
    | 8 | [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) | Bucket de las fotos, catálogo y cupos por línea y usuario. Si ya aplicaste hasta la 7, ejecuta solo la 8 para B5. |
    | 9 | [`20261203000100_vigencia_lineas.sql`](migrations/20261203000100_vigencia_lineas.sql) | Voto privado por cuenta y línea, agregados públicos y trazas por línea. Si ya aplicaste hasta la 8, ejecuta solo la 9 para C1. |
+   | 10 | [`20261203000200_moderacion.sql`](migrations/20261203000200_moderacion.sql) | Reportes, propuestas de fusión y auditoría privada. Si ya aplicaste hasta la 9, ejecuta solo la 10 para C2. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
