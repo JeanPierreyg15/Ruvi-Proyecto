@@ -130,3 +130,7 @@ from (values ('anon'), ('authenticated')) as roles(rol);
 ```
 
 Para ambos roles, deben salir `true`, `true` y `false`. El Table Editor usa permisos administrativos y puede mostrar columnas que la app no puede leer.
+
+## B5: fotos de líneas
+
+Aplica [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) en **SQL Editor** después de B4b. Crea el bucket público `fotos-lineas`, limitado a JPEG de 300 000 bytes, y `fotos_linea`. Cada cuenta reserva hasta tres UUID por línea, sube el archivo a su carpeta y publica la fila cuando el archivo existe. Solo el dueño puede reservar, publicar o borrar sus fotos. Para borrar, elimina primero el archivo mediante la API de Storage y después su fila; no borres archivos con SQL.
