@@ -51,6 +51,7 @@ import com.jeanpierre.ruvi.ui.tema.IconoTransporte
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.TrazaCandidata
 import com.jeanpierre.ruvi.util.formatoDistancia
+import com.jeanpierre.ruvi.util.lineaDuplicada
 import com.jeanpierre.ruvi.util.nombresDeLineaParecidos
 import com.jeanpierre.ruvi.util.normalizarNombreLinea
 
@@ -87,8 +88,11 @@ fun FormularioRuta(
     }
     val lineaElegida = lineas.firstOrNull { it.id == lineaElegidaId }
     val comparar = usaExistente && sugerida != null && lineaElegidaId == sugerida.id
-    val nombreParecido = remember(nombre, tipo, lineas, usaExistente) {
-        if (usaExistente) null else lineas.firstOrNull {
+    val duplicada = remember(nombre, tipo, lineas, usaExistente) {
+        if (usaExistente) null else lineaDuplicada(nombre, tipo.clave, lineas)
+    }
+    val nombreParecido = remember(nombre, tipo, lineas, usaExistente, duplicada) {
+        if (usaExistente || duplicada != null) null else lineas.firstOrNull {
             it.tipo.equals(tipo.clave, ignoreCase = true) && nombresDeLineaParecidos(nombre, it.nombre)
         }
     }
@@ -153,7 +157,20 @@ fun FormularioRuta(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().descripcionAccion("Nombre de la línea")
                 )
-                if (nombreParecido != null && !tipoContradictorio) {
+                if (duplicada != null && !tipoContradictorio) {
+                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
+                        Column(Modifier.padding(Espacio.corto)) {
+                            Text("Ya existe «${duplicada.nombre}» de este tipo. Puedes usarla o crear una línea nueva.")
+                            TextButton(
+                                onClick = {
+                                    lineaElegidaId = duplicada.id
+                                    usaExistente = true
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Usar línea existente") }
+                        }
+                    }
+                } else if (nombreParecido != null && !tipoContradictorio) {
                     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
                         Text(
                             "El nombre se parece a «${nombreParecido.nombre}». Puedes usar esa línea o crear otra.",

@@ -1,8 +1,22 @@
 package com.jeanpierre.ruvi.util
 
+import com.jeanpierre.ruvi.domain.Linea
 import kotlin.math.abs
 
 private val Numeros = Regex("[0-9]+")
+
+internal fun nombreSinTipo(nombre: String, tipo: String): String {
+    val prefijo = Regex("^${Regex.escape(tipo)}s?(?=$|[^\\p{L}])[\\s:–—-]*", RegexOption.IGNORE_CASE)
+    return nombre.trim().replaceFirst(prefijo, "")
+}
+
+internal fun lineaDuplicada(nombre: String, tipo: String, catalogo: List<Linea>): Linea? {
+    val clave = normalizarNombreLinea(nombreSinTipo(nombre, tipo))
+    if (clave.isEmpty()) return null
+    return catalogo.firstOrNull {
+        it.tipo.equals(tipo, ignoreCase = true) && normalizarNombreLinea(nombreSinTipo(it.nombre, tipo)) == clave
+    }
+}
 
 internal fun normalizarNombreLinea(nombre: String): String = buildString {
     nombre.lowercase().forEach { letra ->

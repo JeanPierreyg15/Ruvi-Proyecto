@@ -23,6 +23,7 @@ import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoSoles
+import com.jeanpierre.ruvi.util.nombreSinTipo
 import kotlin.time.Instant
 
 internal fun tarifaVisible(tarifa: Double): String =
@@ -30,8 +31,7 @@ internal fun tarifaVisible(tarifa: Double): String =
 
 internal fun nombreVisible(linea: Linea): String {
     val tipo = TipoTransporte.desde(linea.tipo) ?: return linea.nombre
-    val prefijo = Regex("^${tipo.clave}s?(?=$|[^\\p{L}])[\\s:–—-]*", RegexOption.IGNORE_CASE)
-    return linea.nombre.trim().replaceFirst(prefijo, "").ifBlank { "Línea sin nombre" }
+    return nombreSinTipo(linea.nombre, tipo.clave).ifBlank { "Línea sin nombre" }
 }
 
 internal fun estadoVisible(ruta: RutaResumen): String = when (ruta.traza.estadoSync) {
