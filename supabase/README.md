@@ -45,7 +45,7 @@ where schemaname = 'public'
 order by tablename, cmd;
 ```
 
-La primera consulta debe devolver cuatro filas con `rls_activo = true`. La segunda debe mostrar cuatro políticas por tabla: `SELECT` para `anon` y `authenticated`; `INSERT`, `UPDATE` y `DELETE` solo para `authenticated`. Los dueños se comprueban con `auth.uid()`: contra `id` en perfiles, `creado_por` en líneas y `usuario_id` en trazas y votos.
+La primera consulta debe devolver cuatro filas con `rls_activo = true`. La segunda muestra las políticas vigentes. Desde C1 los votos se leen solo por dueño y se escriben por RPC; desde C2 los perfiles se leen solo por dueño. Los dueños se comprueban con `auth.uid()`: contra `id` en perfiles, `creado_por` en líneas y `usuario_id` en trazas y votos.
 
 El rol administrativo del SQL Editor puede saltarse RLS. Para probar la lectura pública como visitante y el recuadro de Ica:
 
@@ -58,9 +58,90 @@ select has_table_privilege(current_user, 'public.lineas', 'INSERT') as anon_pued
 rollback;
 ```
 
-Con el seed deben aparecer las dos líneas y trazas de ejemplo, y `anon_puede_insertar` debe ser `false`. La RPC recibe `oeste, sur, este, norte` en grados WGS84. Devuelve trazas completas que intersectan el recuadro, incluso si solo un segmento lo cruza. El sentido puede ser `ida` (por defecto), `vuelta`, `circular` o `NULL`.
+## C2: reportes y fusión de duplicados
 
-Para comprobar el alta automática, crea una cuenta de prueba en **Authentication → Users** y comprueba en **Table Editor → perfiles** que aparece una fila con el mismo UUID. Usa una cuenta de prueba: `perfiles.nombre` es público y el trigger nunca copia el correo. Para probar RLS con dos cuentas, sustituye los UUID en este bloque por los de tus dos cuentas de prueba:
+Aplica [`20261203000200_moderacion.sql`](migrations/20261203000200_moderacion.sql) después de la migración 9. El APK se instala encima de C1; SQLite aplica `6.sqm` al abrir la app.
+
+Cada cuenta puede enviar **cinco solicitudes nuevas por día UTC**, entre reportes y propuestas. Un reenvío con el mismo UUID no consume cupo. Solo se admite un reporte por cuenta y contenido; el comentario es opcional y admite hasta 280 caracteres. Un reporte por duplicado y una propuesta pendiente de la misma cuenta sobre la misma línea de origen se vinculan aunque lleguen en distinto orden. El envío queda en cola si no hay conexión. El servidor valida la cuenta, el cupo y la unicidad; la cola reintenta un rechazo por cupo al comenzar el siguiente día UTC.
+
+Reportes y propuestas son visibles para su autor y la administración. Las cuentas invitadas no pueden leerlos. **Ajustes → Moderación → Revisar pendientes** es de solo lectura; el servidor comprueba `es_admin` al cargar cada página. Reportar o proponer no cambia la visibilidad ni modifica las líneas.
+
+### Nombrar a una cuenta administradora
+
+En **Authentication → Users**, copia el **User UID** de la cuenta. En una consulta nueva del **SQL Editor** con el rol predeterminado, sustituye `UUID-ADMIN` por ese ID y comprueba que el `UPDATE` devuelve una fila:
+
+```sql
+update public.perfiles set es_admin = true
+where id = 'UUID-ADMIN'::uuid
+returning id, es_admin;
+```
+
+Para retirar el permiso, repite con `es_admin = false`. La app no tiene permiso para modificar esa columna.
+
+### Revisar y resolver desde SQL Editor
+
+En el SQL Editor, ejecuta las RPC bajo el rol `authenticated` identificando a la cuenta administradora. Sustituye los UUID y ejecuta **una sola** de las acciones comentadas cuando hayas revisado el caso. `resuelto` y `descartado` cierran el reporte; no borran el contenido.
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = 'UUID-ADMIN';
+select * from public.reportes where estado = 'pendiente' order by creado_en;
+select * from public.propuestas_fusion where estado = 'pendiente' order by creada_en;
+-- select public.admin_resolver_reporte('UUID-REPORTE', 'resuelto', 'Nota de revisión');
+-- select public.admin_resolver_reporte('UUID-REPORTE', 'descartado', 'Nota de revisión');
+-- select public.admin_rechazar_fusion('UUID-PROPUESTA', 'Nota de revisión');
+-- select public.admin_fusionar('UUID-PROPUESTA');
+commit;
+```
+
+La fusión reasigna trazas, fotos y votos a la línea de destino en una transacción. Conserva los UUID de las trazas y fotos, y las rutas de Storage. Las fotos existentes se conservan aunque el total por cuenta supere tres; no se admiten nuevas hasta que haya menos de tres. Si una cuenta votó en ambas líneas, queda activo su voto más reciente (en empate, el de destino) y el otro queda en **auditoría privada**. El ID absorbido redirige al destino, de modo que las subidas atrasadas no recrean el duplicado.
+
+### Prueba de C2 con dos cuentas
+
+1. Prepara dos líneas de prueba cercanas, del mismo tipo y con al menos un recorrido publicado cada una. Vota con A en ambas (separa los cambios por tres segundos); añade una foto de prueba en la línea que vas a absorber. Anota los UUID de trazas, fotos y votos para compararlos tras la fusión.
+2. Con **A**, abre la línea a absorber, repórtala como **Duplicada** y luego usa **Proponer fusión** para elegir el destino. Comprueba la vista previa y **Mis solicitudes**. Repite el reporte para verificar el rechazo por duplicado. Con B puedes probar **Reportar foto** sobre la foto ajena. Para probar la cola, guarda una solicitud en modo avión y vuelve a conectarte con la misma cuenta.
+3. Antes de promover a **B**, ejecuta el bloque siguiente. Las consultas de A deben devolver cero filas y las RPC administrativas deben estar restringidas. El bloque comprueba la denegación de fusión sin ejecutar cambios permanentes:
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = 'UUID-B';
+select id from public.reportes where usuario_id = 'UUID-A'::uuid;
+select id from public.propuestas_fusion where usuario_id = 'UUID-A'::uuid;
+do $$
+begin
+    perform public.admin_fusionar('UUID-PROPUESTA'::uuid);
+    raise exception 'La fusión no debió estar autorizada';
+exception when insufficient_privilege then
+    raise notice 'Fusión denegada para la cuenta normal';
+end;
+$$;
+rollback;
+```
+
+4. Promueve **B**, vuelve a **Ajustes** en Ruvi y comprueba que aparece **Moderación**. Ejecuta `admin_fusionar` desde el SQL Editor con el UUID de B. Comprueba que se devuelve el destino, que la propuesta queda `aprobada` y que el reporte vinculado queda `resuelto`. Repetir la misma aprobación debe devolver el mismo destino sin duplicar la auditoría.
+5. Comprueba los datos con estas consultas y verifica que las fotos siguen descargando desde la galería del destino. En el mapa, pulsa **Actualizar mapa** y abre el destino.
+
+```sql
+select id, linea_id from public.trazas
+where linea_id in ('UUID-ORIGEN', 'UUID-DESTINO');
+select id, linea_id, ruta_storage, publicada from public.fotos_linea
+where linea_id in ('UUID-ORIGEN', 'UUID-DESTINO');
+select id, linea_id, usuario_id, vigente, creado_en from public.votos
+where linea_id in ('UUID-ORIGEN', 'UUID-DESTINO');
+select accion, detalle from public.auditoria_moderacion
+where objetivo_id = 'UUID-PROPUESTA'::uuid;
+select id, fusionada_en from public.lineas where id = 'UUID-ORIGEN'::uuid;
+```
+
+Para probar el cupo, usa una cuenta de prueba sin envíos previos del día y seis contenidos distintos, o combina reportes con propuestas. Los cinco primeros deben enviarse; el sexto debe quedar pendiente de reintento por cupo. No uses líneas reales para la prueba de fusión.
+
+## Comprobar el catálogo y la propiedad de aportes
+
+Con el seed y la consulta pública de [verificación de RLS](#verificar-rls-y-los-datos) deben aparecer las dos líneas y trazas de ejemplo, y `anon_puede_insertar` debe ser `false`. La RPC recibe `oeste, sur, este, norte` en grados WGS84. Devuelve trazas completas que intersectan el recuadro, incluso si solo un segmento lo cruza. El sentido puede ser `ida` (por defecto), `vuelta`, `circular` o `NULL`.
+
+Para comprobar el alta automática, crea una cuenta de prueba en **Authentication → Users** y comprueba en **Table Editor → perfiles** que aparece una fila con el mismo UUID. El trigger nunca copia el correo. Para probar RLS con dos cuentas, sustituye los UUID en este bloque por los de tus dos cuentas de prueba:
 
 ```sql
 begin;

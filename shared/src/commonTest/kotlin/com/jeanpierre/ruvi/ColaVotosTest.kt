@@ -125,6 +125,18 @@ abstract class ColaVotosTest {
     }
 
     @Test
+    fun cargaElVotoDeUnaLineaFusionadaConElUuidYaEnCache() = conBase { db ->
+        db.ruviQueries.insertarLineaDescargada("origen", "Combi 2", "combi", 1.0)
+        db.ruviQueries.insertarVoto("id-remoto", "origen", "A", 1, 1_000, "subido")
+        val fuente = FuenteDePrueba().apply { remoto = VotoConfirmado("id-remoto", true, 1_000) }
+        val repo = VotoRepository(db, fuente)
+
+        assertNull(repo.actualizarMiVoto("linea", "A"))
+        assertEquals(true, repo.observarMiVoto("linea", "A").first()?.vigente)
+        assertEquals(EstadoVoto.SUBIDO, repo.observarMiVoto("linea", "A").first()?.estado)
+    }
+
+    @Test
     fun conservaElVotoAnteriorAlMigrarDesdeB5() = runTest {
         val driver = crearDriver()
         try {

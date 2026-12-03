@@ -73,7 +73,13 @@ class VotoRepository internal constructor(
             db.transaction {
                 val local = q.votoDeUsuarioEnLinea(cuenta, linea).executeAsOneOrNull()
                 if (local == null) {
-                    q.insertarVoto(confirmado.id, linea, cuenta, confirmado.vigente.aEntero(), confirmado.fechaMs, "subido")
+                    // Tras una fusión, el UUID remoto puede seguir en la caché de la línea absorbida.
+                    val id = if (q.votoPorId(confirmado.id, cuenta).executeAsOneOrNull() == null) {
+                        confirmado.id
+                    } else {
+                        Uuid.random().toString()
+                    }
+                    q.insertarVoto(id, linea, cuenta, confirmado.vigente.aEntero(), confirmado.fechaMs, "subido")
                 } else {
                     q.actualizarVotoConfirmado(confirmado.vigente.aEntero(), confirmado.fechaMs, local.id)
                 }

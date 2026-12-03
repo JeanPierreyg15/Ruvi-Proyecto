@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Fase B probada; C1 implementada en Android, pendiente de verificación en el proyecto alojado |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Fase B probada; C1 y C2 implementadas en Android, pendientes de verificación en el proyecto alojado |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -64,6 +64,7 @@ data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
   RutaRepository.kt    guardar (simplifica y recalcula), observar rutas, consultar puntos
   VotoRepository.kt    voto por cuenta y línea, cola, reintentos y caché de vigencia
+  ModeracionRepository.kt cola por cuenta para reportes y propuestas de fusión
   AuthRepositorySupabase.kt cliente de acceso por correo con persistencia de sesión
   SincronizacionRepositorySupabase.kt cola SQLite y RPC de subida, borrado y descarga
   DescargaMapa.kt      paginación por zona, vigencia de caché y aplicación de borrados
@@ -75,6 +76,8 @@ ui/
   FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre sugerido y tarifa
   DetalleRuta.kt       mapa o Canvas, estadísticas y borrado con confirmación
   DetalleLinea.kt      galería, vigencia, voto propio y recorridos por sentido
+  PantallaSolicitudes.kt estado de envío de reportes y propuestas de este teléfono
+  PantallaRevisionModeracion.kt pendientes de moderación de solo lectura
   MapaRuta.kt          mapa de una ruta con cámara ajustada y botón 2D/3D
   MapaRutas.kt         mapa principal: trazas con nombre; tocar una abre el resumen
   MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
@@ -125,6 +128,7 @@ Esquema SQLDelight actual (`Ruvi.sq`):
 - `TrazaRemota` guarda geometrías descargadas por UUID, separadas de las grabaciones y sin tiempos ni precisión de los puntos. `ZonaDescargada` guarda la vigencia por zona y sesión. `BorradoTrazaLocal` impide que una respuesta atrasada vuelva a mostrar una traza borrada desde el teléfono. El cursor global de borrados se guarda en `Preferencia`.
 - `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
 - `Voto` conserva una fila por cuenta y línea, con revisión local y estado de cola. `VigenciaCache` conserva los agregados públicos y su próxima caducidad.
+- `ModeracionPendiente` conserva los reportes y propuestas por cuenta con UUID estable y reintentos. `Linea.fusionada_en` registra redirecciones del catálogo.
 - `Preferencia(clave, valor)` para el tema y otras preferencias simples
 - `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
 
@@ -135,7 +139,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 - **MapLibre Compose cambió su API** entre versiones. Con la 0.20.0 se usa `rememberMapState(baseStyle = BaseStyle.Uri(...), initialCameraPosition = CameraPosition(center = Position(...), zoom = ...)) { ...capas... }` y luego `MaplibreMap(state = estado, modifier = ...)`. `CameraPosition` usa `center`, `bearing`, `pitch`, `padding` (no `target`). Ya **no existe** `rememberCameraState`. Los paquetes empiezan con `org.maplibre.compose...` (no `dev.sargunv...`). Los tipos `LineString` y `Position` vienen de `org.maplibre.spatialk.geojson`.
 - **El mapa necesita un runtime nativo aparte en Android.** Sin él la app se cierra con `UnsatisfiedLinkError: libmaplibre-native-c.so not found`. Hay que agregar `runtimeOnly` de `org.maplibre.compose:maplibre-compose-runtime-opengl-android` con **la misma versión** que la librería. Se eligió OpenGL por compatibilidad con el emulador.
 - **El emulador arranca ubicado en California.** Antes de grabar, fijar la ubicación en Ica (`-14.0678, -75.7286`) en Extended controls → Location, o la ruta tendrá un salto de miles de kilómetros.
-- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm`, B4b `2.sqm`, B4c `3.sqm`, B5 `4.sqm` y C1 `5.sqm`. Se puede actualizar conservando datos desde B3.
+- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm`, B4b `2.sqm`, B4c `3.sqm`, B5 `4.sqm`, C1 `5.sqm` y C2 `6.sqm`. Se puede actualizar conservando datos desde B3.
 - **Android 12 o superior** no permite arrancar un servicio de ubicación desde segundo plano: la grabación solo se inicia con la app visible.
 - **Fabricantes como Xiaomi, Huawei u Oppo** pueden matar el servicio por ahorro de batería. Hay que avisar al usuario que excluya Ruvi de la optimización.
 - **Binarios de 32 bits (armeabi-v7a):** versiones anteriores del motor de MapLibre no los incluían. La 0.20.0 parece incluirlos (confirmar en un celular real).
@@ -153,7 +157,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A, U y B están terminadas y probadas por el autor; las migraciones hasta la 8 están aplicadas en Supabase. C1 está implementada: falta aplicar la migración 9 y probar con dos cuentas en el proyecto alojado. Pausa obligatoria antes de C2 y C3.
+Las fases A, U y B están terminadas y probadas por el autor; la última migración confirmada en Supabase es la 8. C1 y C2 están implementadas; si falta la 9, aplícala antes de la 10. Queda la prueba de participación y moderación con dos cuentas en el proyecto alojado. Pausa obligatoria antes de C3.
 
 ### Fase A: MVP local (completada)
 
@@ -244,9 +248,13 @@ Aplica solo [`20261203000100_vigencia_lineas.sql`](supabase/migrations/202612030
 
 **Verificación de C1:** compilación Android y 60 pruebas de host aprobadas. En PostgreSQL local se comprobaron la lectura privada, los agregados públicos, el límite de frecuencia y la exclusión de votos con más de 90 días.
 
-**C2. Reportes y fusión de duplicados:** pendiente de «continúa con C2».
+**C2. Reportes y fusión de duplicados (implementados en Android).** Desde el detalle se pueden reportar líneas, recorridos y fotos ajenas, y proponer una fusión comparando ambas trazas. La cola por cuenta conserva los envíos sin conexión. El servidor limita a cinco solicitudes nuevas por día UTC. La revisión en Ajustes es de solo lectura y el servidor verifica `es_admin`. Las fusiones se aprueban desde el SQL Editor: conservan los archivos de fotos, mueven las trazas y mantienen un voto activo por cuenta, archivando el desplazado.
 
-**C3. Moderación y requisitos de cuenta:** pendiente de «continúa con C3».
+Aplica [`20261203000200_moderacion.sql`](supabase/migrations/20261203000200_moderacion.sql) después de la migración 9. SQLite aplica `6.sqm` automáticamente. [`supabase/README.md`](supabase/README.md#c2-reportes-y-fusión-de-duplicados) documenta cómo nombrar al administrador, resolver solicitudes y comprobar permisos y reasignaciones con dos cuentas.
+
+**Verificación de C2:** compilación Android y 64 pruebas de host aprobadas. En PostgreSQL/PostGIS local se comprobaron el cupo, los reenvíos, la privacidad, el permiso de administración y la fusión con auditoría. Queda verificar el flujo en el emulador contra Supabase alojado.
+
+**C3. Cuenta, privacidad y legal:** pendiente de «continúa con C3».
 
 ### Fase D: offline y datos reales
 

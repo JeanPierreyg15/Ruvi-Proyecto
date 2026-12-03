@@ -7,6 +7,7 @@ import com.jeanpierre.ruvi.domain.Sentido
 import com.jeanpierre.ruvi.domain.VigenciaLinea
 import com.jeanpierre.ruvi.domain.ZonaMapa
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.json.Json
@@ -34,7 +35,13 @@ internal interface FuenteDescargaMapa {
 }
 
 internal class FuenteDescargaSupabase(private val remoto: Postgrest) : FuenteDescargaMapa {
-    override suspend fun lineaActual(linea: Linea): Linea = remoto.leerLineaPrincipal(linea.id) ?: linea
+    override suspend fun lineaActual(linea: Linea): Linea = try {
+        remoto.leerLineaPrincipal(linea.id) ?: linea
+    } catch (error: PostgrestRestException) {
+        // El detalle de C1 sigue funcionando mientras la migración de C2 no esté aplicada.
+        if (error.code != "PGRST202") throw error
+        linea
+    }
     override suspend fun vigencias(lineas: List<String>): Map<String, VigenciaLinea> = remoto.leerVigencias(lineas)
 
     override suspend fun trazasDeLinea(linea: Linea, despues: String?, limite: Int): List<RutaRemota> {
