@@ -18,6 +18,7 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 6 | [`20261201000600_sincronizar_trazas.sql`](migrations/20261201000600_sincronizar_trazas.sql) | RPC `subir_traza` y `borrar_traza`, más el registro de borrados. Si ya aplicaste hasta la 5, ejecuta solo la 6 para B4a. |
    | 7 | [`20261201000700_descargar_trazas.sql`](migrations/20261201000700_descargar_trazas.sql) | Lectura paginada y simplificada del recuadro, y cursor público de borrados. Si ya aplicaste hasta la 6, ejecuta solo la 7 para B4b. |
    | 8 | [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) | Bucket de las fotos, catálogo y cupos por línea y usuario. Si ya aplicaste hasta la 7, ejecuta solo la 8 para B5. |
+   | 9 | [`20261203000100_vigencia_lineas.sql`](migrations/20261203000100_vigencia_lineas.sql) | Voto privado por cuenta y línea, agregados públicos y trazas por línea. Si ya aplicaste hasta la 8, ejecuta solo la 9 para C1. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
