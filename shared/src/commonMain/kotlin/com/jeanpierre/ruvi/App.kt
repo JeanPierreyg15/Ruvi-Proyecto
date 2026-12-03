@@ -189,6 +189,10 @@ fun App(
                     cuenta = cuentaLocal,
                     desconectado = desconectado,
                     onReintentar = ::reintentar,
+                    onDescartar = { id ->
+                        val usuario = cuentaLocal
+                        if (usuario != null && sincronizacion.descartarSubida(id, usuario)) onRevisarSincronizacion()
+                    },
                     onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
                     onGrabar = { navegador.ir(Pantalla.Grabar) }
                 )

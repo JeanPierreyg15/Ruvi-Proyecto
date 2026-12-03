@@ -1,4 +1,5 @@
 ALTER TABLE Traza ADD COLUMN usuario_id TEXT;
+ALTER TABLE SincronizacionTraza ADD COLUMN error_permanente INTEGER NOT NULL DEFAULT 0;
 UPDATE Traza SET usuario_id = (
     SELECT usuario_id FROM SincronizacionTraza WHERE traza_id = Traza.id
 );
@@ -10,5 +11,6 @@ SELECT Traza.id, Traza.usuario_id,
        coalesce(SincronizacionTraza.intentos, 0) AS intentos,
        coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
        coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
+       coalesce(SincronizacionTraza.error_permanente, 0) AS error_permanente,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
 FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = SincronizacionTraza.traza_id;

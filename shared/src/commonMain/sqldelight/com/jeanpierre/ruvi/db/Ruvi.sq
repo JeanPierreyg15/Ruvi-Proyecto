@@ -45,6 +45,7 @@ CREATE TABLE SincronizacionTraza (
     intentos INTEGER NOT NULL DEFAULT 0,
     proximo_intento_ms INTEGER NOT NULL DEFAULT 0,
     ultimo_error TEXT,
+    error_permanente INTEGER NOT NULL DEFAULT 0,
     puede_estar_en_nube INTEGER NOT NULL DEFAULT 0 CHECK (puede_estar_en_nube IN (0, 1)),
     borrar INTEGER NOT NULL DEFAULT 0 CHECK (borrar IN (0, 1))
 );
@@ -55,6 +56,7 @@ SELECT Traza.id, Traza.usuario_id,
        coalesce(SincronizacionTraza.intentos, 0) AS intentos,
        coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
        coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
+       coalesce(SincronizacionTraza.error_permanente, 0) AS error_permanente,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
 FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = SincronizacionTraza.traza_id;
 
@@ -166,6 +168,7 @@ listarTrazas:
 SELECT Traza.id, Traza.linea_id, Traza.distancia_m, Traza.duracion_s, Traza.grabada_en,
        Traza.sentido, Linea.nombre, Linea.tipo, Linea.tarifa,
        Traza.usuario_id, SincronizacionTraza.ultimo_error,
+       coalesce(SincronizacionTraza.error_permanente, 0) AS error_permanente,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
        coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
@@ -188,7 +191,7 @@ DELETE FROM Traza WHERE id = ?;
 
 trabajosDeSincronizacion:
 SELECT * FROM ColaTrazas
-WHERE estado_sync IN ('pendiente', 'error') AND usuario_id = :usuario
+WHERE estado_sync IN ('pendiente', 'error') AND usuario_id = :usuario AND error_permanente = 0
 ORDER BY borrar DESC, id;
 
 trabajoDeSincronizacion:
@@ -207,7 +210,8 @@ UPDATE SincronizacionTraza SET estado_sync = 'subiendo', intentos = intentos + 1
 WHERE traza_id = ?;
 
 finalizarSincronizacion:
-UPDATE SincronizacionTraza SET estado_sync = :estado, ultimo_error = :error, proximo_intento_ms = :proximo
+UPDATE SincronizacionTraza SET estado_sync = :estado, ultimo_error = :error, proximo_intento_ms = :proximo,
+    error_permanente = :permanente, puede_estar_en_nube = :posible
 WHERE traza_id = :id AND estado_sync = 'subiendo' AND borrar = :borrar;
 
 recuperarSincronizacion:
@@ -216,13 +220,13 @@ WHERE estado_sync = 'subiendo';
 
 encolarBorrado:
 UPDATE SincronizacionTraza
-SET borrar = 1, estado_sync = 'pendiente', intentos = 0, ultimo_error = NULL, proximo_intento_ms = 0
+SET borrar = 1, estado_sync = 'pendiente', intentos = 0, ultimo_error = NULL, proximo_intento_ms = 0, error_permanente = 0
 WHERE traza_id = ? AND borrar = 0;
 
 reiniciarSincronizacion:
 UPDATE SincronizacionTraza
 SET estado_sync = 'pendiente', intentos = 0, ultimo_error = NULL, proximo_intento_ms = 0
-WHERE traza_id = :id AND usuario_id = :usuario AND estado_sync = 'error';
+WHERE traza_id = :id AND usuario_id = :usuario AND estado_sync = 'error' AND error_permanente = 0;
 
 votoDeUsuarioEnLinea:
 SELECT id FROM Voto WHERE usuario_id = ? AND linea_id = ?;

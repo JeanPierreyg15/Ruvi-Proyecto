@@ -17,12 +17,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,9 +46,11 @@ fun PantallaMisAportes(
     cuenta: String?,
     desconectado: Boolean,
     onReintentar: (String) -> Unit,
+    onDescartar: (String) -> Unit,
     onRutaClick: (String) -> Unit,
     onGrabar: () -> Unit
 ) {
+    var confirmarDescarte by remember(cuenta) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         EncabezadoSecundario("Mis rutas")
         LazyColumn(
@@ -97,15 +104,41 @@ fun PantallaMisAportes(
                 }
             }
             items(rutas, key = { it.traza.id }) { ruta ->
-                val puedeReintentar = ruta.traza.estadoSync == "error" && cuenta != null && ruta.usuarioId == cuenta
+                val errorPropio = ruta.traza.estadoSync == "error" && cuenta != null && ruta.usuarioId == cuenta
                 TarjetaAporte(
                     ruta, oscuro,
-                    onReintentar = if (puedeReintentar) ({ onReintentar(ruta.traza.id) }) else null,
+                    onReintentar = if (errorPropio && !ruta.errorPermanente) ({ onReintentar(ruta.traza.id) }) else null,
+                    onDescartar = if (errorPropio && !ruta.borradoPendiente) ({ confirmarDescarte = ruta.traza.id }) else null,
                     onClick = { onRutaClick(ruta.traza.id) }
                 )
             }
         }
     }
+    rutas.firstOrNull { it.traza.id == confirmarDescarte && it.traza.estadoSync == "error" && !it.borradoPendiente }
+        ?.let { ruta ->
+            AlertDialog(
+                onDismissRequest = { confirmarDescarte = null },
+                title = { Text("¿Descartar esta ruta?") },
+                text = {
+                    Text(if (ruta.puedeEstarEnNube) {
+                        "Se cancelará la subida. Si la ruta ya llegó a la nube, Ruvi la borrará al sincronizar."
+                    } else {
+                        "Se eliminará el recorrido guardado en este teléfono."
+                    })
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmarDescarte = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Cancelar")
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        confirmarDescarte = null
+                        onDescartar(ruta.traza.id)
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Descartar") }
+                }
+            )
+        }
 }
 
 @Composable
@@ -113,6 +146,7 @@ private fun TarjetaAporte(
     ruta: RutaResumen,
     oscuro: Boolean,
     onReintentar: (() -> Unit)?,
+    onDescartar: (() -> Unit)?,
     onClick: () -> Unit
 ) {
     val colores = MaterialTheme.colorScheme
@@ -175,6 +209,12 @@ private fun TarjetaAporte(
                 if (onReintentar != null) {
                     TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Reintentar")
+                    }
+                }
+                if (onDescartar != null) {
+                    ruta.ultimoError?.let { Text(it, color = colores.error, style = MaterialTheme.typography.bodySmall) }
+                    TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Descartar")
                     }
                 }
             }

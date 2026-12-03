@@ -40,17 +40,16 @@ internal class SincronizacionRepositorySupabase(
         q.trabajosDeSincronizacion(usuario).executeAsList().map { it.trabajo() }
 
     override suspend fun procesar(trabajo: TrabajoSincronizacion, usuario: String) {
-        val tomado = db.transactionWithResult {
+        val pudoSubirseAntes = db.transactionWithResult<Boolean?> {
             val actual = q.trabajoDeSincronizacion(trabajo.id).executeAsOneOrNull()
             if (actual == null || actual.trabajo() != trabajo ||
                 actual.estado_sync !in listOf("pendiente", "error") ||
-                actual.usuario_id != usuario
-            ) return@transactionWithResult false
+                actual.usuario_id != usuario || actual.error_permanente != 0L
+            ) return@transactionWithResult null
             q.iniciarSincronizacion(trabajo.id, usuario)
             q.tomarSincronizacion(trabajo.id)
-            true
-        }
-        if (!tomado) return
+            actual.puede_estar_en_nube != 0L
+        } ?: return
 
         try {
             if (trabajo.borrar) {
@@ -81,20 +80,23 @@ internal class SincronizacionRepositorySupabase(
                     q.eliminarTraza(trabajo.id)
                 }
             } else {
-                q.finalizarSincronizacion("sincronizado", null, 0, trabajo.id, 0)
+                q.finalizarSincronizacion("sincronizado", null, 0, 0, 1, trabajo.id, 0)
             }
         } catch (cancelacion: CancellationException) {
             registrarError(trabajo, "Se interrumpió la sincronización.")
             throw cancelacion
         } catch (error: Exception) {
             // No se persiste el cuerpo de la respuesta, que puede contener datos del recorrido.
-            val mensaje = when ((error as? PostgrestRestException)?.code) {
-                "42501" -> "La cuenta no tiene permiso para sincronizar esta ruta."
-                "PGRST202" -> "La sincronización aún no está disponible en el servidor."
-                else -> if (trabajo.borrar) "No se pudo borrar la ruta de la nube."
-                        else "No se pudo subir la ruta."
+            val codigo = (error as? PostgrestRestException)?.code
+            val permanente = !trabajo.borrar && esRechazoPermanente(codigo)
+            val mensaje = when {
+                codigo == "42501" -> "La cuenta no tiene permiso para sincronizar esta ruta."
+                codigo == "PGRST202" -> "La sincronización aún no está disponible en el servidor."
+                permanente -> "El servidor rechazó los datos de esta ruta."
+                trabajo.borrar -> "No se pudo borrar la ruta de la nube."
+                else -> "No se pudo subir la ruta."
             }
-            registrarError(trabajo, mensaje)
+            registrarError(trabajo, mensaje, permanente, pudoSubirseAntes || !permanente)
         }
     }
 
@@ -108,17 +110,36 @@ internal class SincronizacionRepositorySupabase(
         val dueno = actual.usuario_id
         when {
             dueno != null && dueno != usuario -> return@transactionWithResult false
-            actual.puede_estar_en_nube == 0L && actual.estado_sync == "pendiente" -> q.eliminarTraza(id)
+            actual.puede_estar_en_nube == 0L && (actual.estado_sync == "pendiente" || actual.error_permanente != 0L) ->
+                q.eliminarTraza(id)
             dueno != null && dueno == usuario -> q.encolarBorrado(id)
             else -> return@transactionWithResult false
         }
         true
     }
 
-    private fun registrarError(trabajo: TrabajoSincronizacion, mensaje: String) {
-        val proximo = demoraReintentoMs(trabajo.intentos + 1)?.let { reloj.now().toEpochMilliseconds() + it } ?: 0
-        q.finalizarSincronizacion("error", mensaje, proximo, trabajo.id, if (trabajo.borrar) 1 else 0)
+    override fun descartarSubida(id: String, usuario: String): Boolean = db.transactionWithResult {
+        val actual = q.trabajoDeSincronizacion(id).executeAsOneOrNull()
+        if (actual?.usuario_id != usuario || actual.estado_sync != "error" || actual.borrar != 0L) {
+            return@transactionWithResult false
+        }
+        if (actual.puede_estar_en_nube == 0L) q.eliminarTraza(id) else q.encolarBorrado(id)
+        true
+    }
+
+    private fun registrarError(
+        trabajo: TrabajoSincronizacion, mensaje: String, permanente: Boolean = false, posible: Boolean = true
+    ) {
+        val demora = if (permanente) null else demoraReintentoMs(trabajo.intentos + 1)
+        val proximo = demora?.let { reloj.now().toEpochMilliseconds() + it } ?: 0
+        q.finalizarSincronizacion(
+            "error", mensaje, proximo, if (permanente) 1 else 0, if (posible) 1 else 0,
+            trabajo.id, if (trabajo.borrar) 1 else 0
+        )
     }
 
     private fun ColaTrazas.trabajo() = TrabajoSincronizacion(id, borrar != 0L, intentos, proximo_intento_ms)
 }
+
+internal fun esRechazoPermanente(codigo: String?): Boolean =
+    codigo == "42501" || codigo?.startsWith("22") == true || codigo?.startsWith("23") == true
