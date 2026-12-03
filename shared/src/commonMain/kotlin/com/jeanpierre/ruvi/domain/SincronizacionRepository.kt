@@ -8,6 +8,7 @@ data class TrabajoSincronizacion(
 )
 
 interface SincronizacionRepository {
+    fun adoptarInvitadas(usuario: String)
     fun recuperarInterrumpidos()
     fun pendientes(usuario: String): List<TrabajoSincronizacion>
     suspend fun procesar(trabajo: TrabajoSincronizacion, usuario: String)

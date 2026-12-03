@@ -51,7 +51,7 @@ abstract class DescargaMapaTest {
         val subida = SincronizacionRepositorySupabase(db) { _, _ -> }
         subida.procesar(subida.pendientes("cuenta").single(), "cuenta")
 
-        RuviDatabase.Schema.migrate(driver, 2, RuviDatabase.Schema.version)
+        RuviDatabase.Schema.migrate(driver, 2, 3)
 
         assertEquals("sincronizado", rutas.listar().single().traza.estadoSync)
         assertEquals(puntos, rutas.puntos("local"))

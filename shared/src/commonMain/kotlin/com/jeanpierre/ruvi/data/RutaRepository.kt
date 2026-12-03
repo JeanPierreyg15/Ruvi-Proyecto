@@ -56,7 +56,7 @@ class RutaRepository(private val db: RuviDatabase) {
                     destino.lineaId
                 }
             }
-            q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave)
+            q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave, usuarioId)
             if (usuarioId != null) q.iniciarSincronizacion(ruta.id, usuarioId)
             puntos.forEachIndexed { indice, punto ->
                 q.insertarPunto(

@@ -1,0 +1,14 @@
+ALTER TABLE Traza ADD COLUMN usuario_id TEXT;
+UPDATE Traza SET usuario_id = (
+    SELECT usuario_id FROM SincronizacionTraza WHERE traza_id = Traza.id
+);
+CREATE INDEX Traza_usuario_id_idx ON Traza(usuario_id);
+DROP VIEW ColaTrazas;
+CREATE VIEW ColaTrazas AS
+SELECT Traza.id, Traza.usuario_id,
+       coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
+       coalesce(SincronizacionTraza.intentos, 0) AS intentos,
+       coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
+       coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
+       coalesce(SincronizacionTraza.borrar, 0) AS borrar
+FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = SincronizacionTraza.traza_id;

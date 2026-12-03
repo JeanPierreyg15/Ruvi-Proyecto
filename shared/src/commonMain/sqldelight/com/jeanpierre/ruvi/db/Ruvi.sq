@@ -12,10 +12,12 @@ CREATE TABLE Traza (
     duracion_s INTEGER NOT NULL,
     grabada_en INTEGER NOT NULL,
     sentido TEXT DEFAULT 'ida' CHECK (sentido IN ('ida', 'vuelta', 'circular')),
-    estado_sync TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_sync IN ('pendiente', 'sincronizado'))
+    estado_sync TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_sync IN ('pendiente', 'sincronizado')),
+    usuario_id TEXT
 );
 
 CREATE INDEX Traza_linea_id_idx ON Traza(linea_id);
+CREATE INDEX Traza_usuario_id_idx ON Traza(usuario_id);
 
 CREATE TABLE TrazaRemota (
     id TEXT NOT NULL PRIMARY KEY,
@@ -48,7 +50,7 @@ CREATE TABLE SincronizacionTraza (
 );
 
 CREATE VIEW ColaTrazas AS
-SELECT Traza.id, SincronizacionTraza.usuario_id,
+SELECT Traza.id, Traza.usuario_id,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
        coalesce(SincronizacionTraza.intentos, 0) AS intentos,
        coalesce(SincronizacionTraza.proximo_intento_ms, 0) AS proximo_intento_ms,
@@ -96,8 +98,11 @@ insertarLinea:
 INSERT INTO Linea(id, nombre, tipo, tarifa) VALUES (?, ?, ?, ?);
 
 insertarTraza:
-INSERT INTO Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO Traza(id, linea_id, distancia_m, duracion_s, grabada_en, sentido, usuario_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+adoptarTrazasInvitadas:
+UPDATE Traza SET usuario_id = :usuario WHERE usuario_id IS NULL;
 
 insertarPunto:
 INSERT INTO PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)
@@ -154,7 +159,7 @@ INSERT OR REPLACE INTO ZonaDescargada(clave, cuenta, descargada_en) VALUES (?, ?
 listarTrazas:
 SELECT Traza.id, Traza.linea_id, Traza.distancia_m, Traza.duracion_s, Traza.grabada_en,
        Traza.sentido, Linea.nombre, Linea.tipo, Linea.tarifa,
-       SincronizacionTraza.usuario_id, SincronizacionTraza.ultimo_error,
+       Traza.usuario_id, SincronizacionTraza.ultimo_error,
        coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) AS estado_sync,
        coalesce(SincronizacionTraza.puede_estar_en_nube, 0) AS puede_estar_en_nube,
        coalesce(SincronizacionTraza.borrar, 0) AS borrar
@@ -176,7 +181,7 @@ DELETE FROM Traza WHERE id = ?;
 
 trabajosDeSincronizacion:
 SELECT * FROM ColaTrazas
-WHERE estado_sync IN ('pendiente', 'error') AND (usuario_id IS NULL OR usuario_id = :usuario)
+WHERE estado_sync IN ('pendiente', 'error') AND usuario_id = :usuario
 ORDER BY borrar DESC, id;
 
 trabajoDeSincronizacion:

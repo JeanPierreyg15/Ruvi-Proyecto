@@ -6,6 +6,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,8 +30,10 @@ class SincronizadorRutas(
     init {
         alcance.launch {
             repositorio.recuperarInterrumpidos()
-            combine(auth.sesion, conectividad.conectada) { sesion, conectada ->
-                (sesion as? EstadoSesion.Autenticada)?.usuarioId?.takeIf { conectada }
+            val cuenta = auth.sesion.map { (it as? EstadoSesion.Autenticada)?.usuarioId }
+                .distinctUntilChanged().onEach { it?.let(repositorio::adoptarInvitadas) }
+            combine(cuenta, conectividad.conectada) { usuario, conectada ->
+                usuario?.takeIf { conectada }
             }.distinctUntilChanged().collectLatest { usuario ->
                 if (usuario != null) sincronizar(usuario)
             }

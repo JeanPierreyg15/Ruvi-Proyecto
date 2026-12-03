@@ -32,6 +32,10 @@ internal class SincronizacionRepositorySupabase(
         q.recuperarSincronizacion()
     }
 
+    override fun adoptarInvitadas(usuario: String) {
+        q.adoptarTrazasInvitadas(usuario)
+    }
+
     override fun pendientes(usuario: String): List<TrabajoSincronizacion> =
         q.trabajosDeSincronizacion(usuario).executeAsList().map { it.trabajo() }
 
@@ -40,9 +44,8 @@ internal class SincronizacionRepositorySupabase(
             val actual = q.trabajoDeSincronizacion(trabajo.id).executeAsOneOrNull()
             if (actual == null || actual.trabajo() != trabajo ||
                 actual.estado_sync !in listOf("pendiente", "error") ||
-                (actual.usuario_id != null && actual.usuario_id != usuario)
+                actual.usuario_id != usuario
             ) return@transactionWithResult false
-            // Se fija la cuenta antes de la primera petición: un timeout no dice si se escribió.
             q.iniciarSincronizacion(trabajo.id, usuario)
             q.tomarSincronizacion(trabajo.id)
             true

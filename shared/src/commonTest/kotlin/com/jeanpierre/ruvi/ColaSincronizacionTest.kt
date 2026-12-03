@@ -44,7 +44,7 @@ abstract class ColaSincronizacionTest {
         RuviDatabase.Schema.migrate(driver, 1, 2)
         val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
 
-        assertEquals(id, repo.pendientes("primera-cuenta").single().id)
+        assertTrue(repo.pendientes("primera-cuenta").isEmpty())
         assertEquals(2, rutas.puntos(id).size)
         assertTrue(repo.solicitarBorrado(id, null))
         assertTrue(repo.pendientes("primera-cuenta").isEmpty())
@@ -66,6 +66,7 @@ abstract class ColaSincronizacionTest {
             if (solicitudes.size == 1) error("El servidor guardó, pero no llegó la respuesta")
         }
         runCurrent()
+        repo.adoptarInvitadas("dueña")
         val trabajo = repo.pendientes("dueña").single()
         repo.procesar(trabajo, "dueña")
         runCurrent()
@@ -83,7 +84,7 @@ abstract class ColaSincronizacionTest {
         assertEquals(solicitudes[0], solicitudes[1])
         assertEquals(id, solicitudes[0].getValue("p_traza_id").jsonPrimitive.content)
         assertEquals(rutas.listarLineas().single().id, solicitudes[0].getValue("p_linea_id").jsonPrimitive.content)
-        assertEquals(listOf("pendiente", "subiendo", "error", "pendiente", "subiendo", "sincronizado"), estados)
+        assertEquals(listOf("pendiente", "subiendo", "error", "pendiente", "subiendo", "sincronizado"), estados.distinctConsecutivos())
         assertTrue(repo.pendientes("dueña").isEmpty())
     }
 
@@ -135,7 +136,7 @@ abstract class ColaSincronizacionTest {
 
     @Test
     fun recuperaUnaPeticionInterrumpidaSinCambiarDeCuenta() = conBase { _, db ->
-        val id = guardarRuta(RutaRepository(db))
+        val id = guardarRuta(RutaRepository(db), "dueña")
         db.ruviQueries.iniciarSincronizacion(id, "dueña")
         db.ruviQueries.tomarSincronizacion(id)
         val repo = SincronizacionRepositorySupabase(db) { _, _ -> }
@@ -171,6 +172,7 @@ abstract class ColaSincronizacionTest {
             assertFalse(duranteSubida.solicitarBorrado(id, "otra"))
             assertTrue(duranteSubida.solicitarBorrado(id, "dueña"))
         }
+        repo.adoptarInvitadas("dueña")
         repo.procesar(repo.pendientes("dueña").single(), "dueña")
         assertEquals(setOf(id), remotas)
         assertTrue(rutas.listar().single().borradoPendiente)
@@ -218,6 +220,10 @@ abstract class ColaSincronizacionTest {
         val puntos = listOf(PuntoGps(-14.067, -75.72, 1_000, 3f), PuntoGps(-14.068, -75.721, 11_000, 4f))
         rutas.guardar(Ruta(id, puntos, 10.0, 10), DestinoTraza.Nueva("Combi 5", "combi", 1.50), Sentido.IDA, usuario)
         return id
+    }
+
+    private fun List<String>.distinctConsecutivos() = filterIndexed { indice, valor ->
+        indice == 0 || this[indice - 1] != valor
     }
 
     private class AuthDePrueba : AuthRepository {
