@@ -1,0 +1,25 @@
+ALTER TABLE Linea ADD COLUMN publicada INTEGER NOT NULL DEFAULT 0;
+UPDATE Linea SET publicada = 1 WHERE id IN (SELECT linea_id FROM TrazaRemota)
+    OR id IN (SELECT Traza.linea_id FROM Traza LEFT JOIN SincronizacionTraza ON Traza.id = traza_id
+        WHERE coalesce(SincronizacionTraza.estado_sync, Traza.estado_sync) = 'sincronizado');
+
+CREATE TABLE FotoLocal (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL,
+    jpeg BLOB,
+    estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'subiendo', 'subida', 'error')),
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    mensaje TEXT,
+    borrar INTEGER NOT NULL DEFAULT 0,
+    contactada INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX FotoLocal_cola_idx ON FotoLocal(usuario_id, linea_id, estado);
+
+CREATE TABLE FotoPublica (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL
+);
+CREATE INDEX FotoPublica_linea_idx ON FotoPublica(linea_id);

@@ -52,6 +52,7 @@ internal class SincronizacionRepositorySupabase(
         } ?: return
 
         try {
+            var lineaSubida: String? = null
             if (trabajo.borrar) {
                 rpc("borrar_traza", buildJsonObject {
                     put("p_usuario_id", usuario)
@@ -71,6 +72,7 @@ internal class SincronizacionRepositorySupabase(
                     put("p_duracion_s", traza.duracion_s)
                     put("p_puntos", geometriaParaSubir(rutas.puntos(traza.id)))
                 })
+                lineaSubida = traza.linea_id
             }
             if (trabajo.borrar) {
                 db.transaction {
@@ -80,7 +82,10 @@ internal class SincronizacionRepositorySupabase(
                     q.eliminarTraza(trabajo.id)
                 }
             } else {
-                q.finalizarSincronizacion("sincronizado", null, 0, 0, 1, trabajo.id, 0)
+                db.transaction {
+                    lineaSubida?.let { q.marcarLineaPublicada(it) }
+                    q.finalizarSincronizacion("sincronizado", null, 0, 0, 1, trabajo.id, 0)
+                }
             }
         } catch (cancelacion: CancellationException) {
             registrarError(trabajo, "Se interrumpió la sincronización.")

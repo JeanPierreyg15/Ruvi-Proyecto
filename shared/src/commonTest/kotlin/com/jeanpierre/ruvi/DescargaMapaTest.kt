@@ -54,7 +54,7 @@ abstract class DescargaMapaTest {
         driver.execute(null, "ALTER TABLE Traza DROP COLUMN usuario_id", 0)
         driver.execute(null, "ALTER TABLE SincronizacionTraza DROP COLUMN error_permanente", 0)
 
-        RuviDatabase.Schema.migrate(driver, 3, RuviDatabase.Schema.version)
+        RuviDatabase.Schema.migrate(driver, 3, 4)
         val local = rutas.listar().single { it.traza.id == "local" }
         assertEquals("sincronizado", local.traza.estadoSync)
         assertEquals("cuenta", local.usuarioId)

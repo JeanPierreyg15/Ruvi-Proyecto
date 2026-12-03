@@ -49,7 +49,7 @@ abstract class ColaSincronizacionTest {
         driver.execute(null, "DROP TABLE BorradoTrazaLocal", 0)
         driver.execute(null, "DROP INDEX Traza_usuario_id_idx", 0)
         driver.execute(null, "ALTER TABLE Traza DROP COLUMN usuario_id", 0)
-        RuviDatabase.Schema.migrate(driver, 1, RuviDatabase.Schema.version)
+        RuviDatabase.Schema.migrate(driver, 1, 4)
         val repo = SincronizacionRepositorySupabase(db) { _, _ -> error("No debe usar la red") }
 
         assertTrue(repo.pendientes("primera-cuenta").isEmpty())

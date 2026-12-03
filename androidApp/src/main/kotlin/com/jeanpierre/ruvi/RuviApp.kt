@@ -7,6 +7,7 @@ import com.jeanpierre.ruvi.data.ConfiguracionSupabase
 import com.jeanpierre.ruvi.data.DriverFactory
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.RepositoriosSupabase
+import com.jeanpierre.ruvi.data.iniciarSincronizacionFotos
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.SincronizadorRutas
@@ -14,6 +15,9 @@ import com.jeanpierre.ruvi.ui.Navegador
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
+import com.jeanpierre.ruvi.domain.Conectividad
 
 class RuviApp : Application() {
     private val db by lazy { RuviDatabase(DriverFactory(this).crear()) }
@@ -29,11 +33,15 @@ class RuviApp : Application() {
     private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db) }
     val authRepository get() = supabase.auth
     val sincronizacion get() = supabase.sincronizacion
+    val fotos get() = supabase.fotos
     val sincronizador by lazy {
-        SincronizadorRutas(
-            sincronizacion, authRepository, ConectividadAndroid(this),
-            CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        )
+        val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val red = object : Conectividad {
+            override val conectada = ConectividadAndroid(this@RuviApp).conectada
+                .shareIn(alcance, SharingStarted.WhileSubscribed(), replay = 1)
+        }
+        iniciarSincronizacionFotos(fotos, authRepository, red, alcance)
+        SincronizadorRutas(sincronizacion, authRepository, red, alcance)
     }
 
     val grabador: Grabador by lazy {

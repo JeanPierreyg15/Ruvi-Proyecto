@@ -2,8 +2,30 @@ CREATE TABLE Linea (
     id TEXT NOT NULL PRIMARY KEY,
     nombre TEXT NOT NULL,
     tipo TEXT NOT NULL,
-    tarifa REAL NOT NULL DEFAULT 0
+    tarifa REAL NOT NULL DEFAULT 0,
+    publicada INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE FotoLocal (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL,
+    jpeg BLOB,
+    estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'subiendo', 'subida', 'error')),
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    mensaje TEXT,
+    borrar INTEGER NOT NULL DEFAULT 0,
+    contactada INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX FotoLocal_cola_idx ON FotoLocal(usuario_id, linea_id, estado);
+
+CREATE TABLE FotoPublica (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL
+);
+CREATE INDEX FotoPublica_linea_idx ON FotoPublica(linea_id);
 
 CREATE TABLE Traza (
     id TEXT NOT NULL PRIMARY KEY,
@@ -124,11 +146,79 @@ lineaPorId:
 SELECT * FROM Linea WHERE id = ?;
 
 insertarLineaDescargada:
-INSERT OR IGNORE INTO Linea(id, nombre, tipo, tarifa) VALUES (?, ?, ?, ?);
+INSERT OR IGNORE INTO Linea(id, nombre, tipo, tarifa, publicada) VALUES (?, ?, ?, ?, 1);
 
 actualizarLineaDescargada:
-UPDATE Linea SET nombre = :nombre, tipo = :tipo, tarifa = :tarifa
-WHERE id = :id AND (nombre != :nombre OR tipo != :tipo OR tarifa != :tarifa);
+UPDATE Linea SET nombre = :nombre, tipo = :tipo, tarifa = :tarifa, publicada = 1
+WHERE id = :id AND (nombre != :nombre OR tipo != :tipo OR tarifa != :tarifa OR publicada = 0);
+
+marcarLineaPublicada:
+UPDATE Linea SET publicada = 1 WHERE id = ? AND publicada = 0;
+
+insertarFotoLocal:
+INSERT INTO FotoLocal(id, linea_id, usuario_id, jpeg, borrar, contactada)
+VALUES (?, ?, ?, ?, ?, ?);
+
+contarFotosLocales:
+SELECT count(*) FROM (
+    SELECT id FROM FotoLocal WHERE linea_id = :linea AND usuario_id = :usuario
+    UNION SELECT id FROM FotoPublica WHERE linea_id = :linea AND usuario_id = :usuario
+);
+
+fotoLocal:
+SELECT * FROM FotoLocal WHERE id = :id AND usuario_id = :usuario;
+
+estadoFotosLocales:
+SELECT id, usuario_id, estado, mensaje, borrar, contactada FROM FotoLocal
+WHERE linea_id = :linea AND usuario_id = :usuario
+UNION ALL
+SELECT id, usuario_id, 'subida', NULL, 0, 1 FROM FotoPublica
+WHERE linea_id = :linea AND NOT EXISTS (
+    SELECT 1 FROM FotoLocal WHERE FotoLocal.id = FotoPublica.id AND FotoLocal.usuario_id = :usuario
+);
+
+fotoPublica:
+SELECT * FROM FotoPublica WHERE id = ?;
+
+insertarFotoPublica:
+INSERT OR REPLACE INTO FotoPublica(id, linea_id, usuario_id) VALUES (?, ?, ?);
+
+vaciarFotosPublicasDeLinea:
+DELETE FROM FotoPublica WHERE linea_id = ?;
+
+eliminarFotoPublica:
+DELETE FROM FotoPublica WHERE id = ?;
+
+reconciliarFotosSubidas:
+DELETE FROM FotoLocal WHERE linea_id = :linea AND estado = 'subida'
+AND NOT EXISTS (SELECT 1 FROM FotoPublica WHERE FotoPublica.id = FotoLocal.id);
+
+proximaFotoLocal:
+SELECT FotoLocal.id, proximo_ms FROM FotoLocal JOIN Linea ON Linea.id = FotoLocal.linea_id
+WHERE usuario_id = :usuario AND (borrar = 1 OR Linea.publicada = 1)
+    AND estado IN ('pendiente', 'error') AND intentos < :maximo
+ORDER BY proximo_ms, borrar DESC, FotoLocal.rowid LIMIT 1;
+
+tomarFoto:
+UPDATE FotoLocal SET estado = 'subiendo', intentos = intentos + 1, contactada = 1 WHERE id = ?;
+
+recuperarFotos:
+UPDATE FotoLocal SET estado = 'error', mensaje = 'Se interrumpió la sincronización.' WHERE estado = 'subiendo';
+
+finalizarFoto:
+UPDATE FotoLocal SET estado = :estado, mensaje = :mensaje, proximo_ms = :proximo
+WHERE id = :id AND estado = 'subiendo' AND borrar = :borrar;
+
+reintentarFoto:
+UPDATE FotoLocal SET estado = 'pendiente', mensaje = NULL, intentos = 0, proximo_ms = 0
+WHERE id = :id AND usuario_id = :usuario AND estado = 'error';
+
+encolarBorradoFoto:
+UPDATE FotoLocal SET borrar = 1, estado = 'pendiente', mensaje = NULL, intentos = 0, proximo_ms = 0
+WHERE id = :id AND borrar = 0;
+
+eliminarFotoLocal:
+DELETE FROM FotoLocal WHERE id = ?;
 
 insertarTrazaRemota:
 INSERT OR IGNORE INTO TrazaRemota(id, linea_id, distancia_m, coordenadas, propia_de)

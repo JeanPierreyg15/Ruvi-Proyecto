@@ -45,7 +45,10 @@ internal fun List<RutaResumen>.hayPendientesDeOtraCuenta(cuenta: String?): Boole
     any { it.pendiente && it.usuarioId != null && it.usuarioId != cuenta }
 
 class RutaRepository(private val db: RuviDatabase) {
-    fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?, usuarioId: String? = null) {
+    fun guardar(
+        ruta: Ruta, destino: DestinoTraza, sentido: Sentido?, usuarioId: String? = null,
+        fotos: List<ByteArray> = emptyList()
+    ) {
         // La simplificación conserva los dos extremos y sus tiempos.
         val puntos = simplificarRuta(ruta.puntos)
         require(puntos.size >= 2) { "Una traza necesita por lo menos dos puntos." }
@@ -67,6 +70,11 @@ class RutaRepository(private val db: RuviDatabase) {
             }
             q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave, usuarioId)
             if (usuarioId != null) q.iniciarSincronizacion(ruta.id, usuarioId)
+            if (fotos.isNotEmpty()) {
+                require(q.agregarFotos(lineaId, requireNotNull(usuarioId), fotos)) {
+                    "Esta línea admite hasta tres fotos por cuenta."
+                }
+            }
             puntos.forEachIndexed { indice, punto ->
                 q.insertarPunto(
                     ruta.id, indice.toLong(), punto.lat, punto.lon, punto.tiempoMs, punto.precisionM?.toDouble()
@@ -106,13 +114,6 @@ class RutaRepository(private val db: RuviDatabase) {
     val rutasRemotas = db.ruviQueries.listarRemotas().observarCambios().map { listarRemotas() }
         .distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    private fun Query<*>.observarCambios() = callbackFlow {
-        val observador = Query.Listener { trySend(Unit) }
-        addListener(observador)
-        trySend(Unit)
-        awaitClose { removeListener(observador) }
-    }.conflate()
-
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
 
@@ -135,3 +136,10 @@ class RutaRepository(private val db: RuviDatabase) {
             PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat())
         }
 }
+
+internal fun Query<*>.observarCambios() = callbackFlow {
+    val observador = Query.Listener { trySend(Unit) }
+    addListener(observador)
+    trySend(Unit)
+    awaitClose { removeListener(observador) }
+}.conflate()

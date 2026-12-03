@@ -17,6 +17,7 @@ import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.logging.LogLevel
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.Storage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.map
 class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabase) {
     private val cliente = crearClienteSupabase(configuracion)
     val auth: AuthRepository = cliente?.let { AuthRepositorySupabase(it.auth) } ?: AuthNoConfigurada
+    val fotos = FotosRepository(db, cliente?.let(::FuenteFotosSupabase))
     val sincronizacion: SincronizacionRepository = SincronizacionRepositorySupabase(
         db, fuenteMapa = cliente?.postgrest?.let(::FuenteDescargaSupabase)
     ) { funcion, datos ->
@@ -43,6 +45,7 @@ private fun crearClienteSupabase(configuracion: ConfiguracionSupabase): Supabase
             alwaysAutoRefresh = true
         }
         install(Postgrest)
+        install(Storage)
     }
 }
 
