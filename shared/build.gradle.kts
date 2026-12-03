@@ -39,6 +39,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.okhttp)
             runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
             implementation(libs.sqldelight.android.driver)
