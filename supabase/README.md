@@ -148,3 +148,26 @@ Aplica [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.
 ### Tamaño observado
 
 El procesador de Android produjo una media de **197 kB** por foto en cinco imágenes de prueba en el emulador API 37 (rango: 65–286 kB). Es una muestra pequeña. El [plan Free de Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase#variable-usage-fees-and-quotas) incluye **1 GB de Storage por organización**: aproximadamente 5 000 fotos a la media observada, o 3 300 si todas rozan 300 kB, antes de contar otros archivos. La transferencia se mide aparte.
+
+## C1: votos de vigencia
+
+Aplica solo [`20261203000100_vigencia_lineas.sql`](migrations/20261203000100_vigencia_lineas.sql) después de B5. Instala el APK encima de B5: SQLite aplica `5.sqm` sin borrar las rutas. `votar_vigencia` escribe únicamente para la cuenta autenticada, con fecha del servidor. El mismo voto puede reenviarse sin duplicarlo ni renovar su fecha; invertirlo conserva el UUID. El límite por cuenta es de un cambio efectivo cada tres segundos, entre todas las líneas.
+
+`vigencia_de_lineas` devuelve los agregados de la ventana de 90 días. Dos o más votos con al menos 60 % a favor producen **Vigente**; por debajo del 60 % producen **Dudosa**; con menos de dos votos se muestra **Sin confirmar**. El resumen en caché deja de usarse cuando caduca el primero de sus votos, hasta la próxima consulta. `trazas_de_linea` devuelve recorridos paginados con sentido, geometría y distancia, sin datos del autor.
+
+### Prueba con dos cuentas
+
+1. Publica una línea de prueba sin votos. Como invitado, abre **Ver línea y votar** en el mapa: debe aparecer **Sin confirmar** y al votar debe pedir inicio de sesión. En el detalle, verifica las fotos y los filtros de sentido.
+2. Entra con **A** y elige **Sigue vigente**: con un voto sigue **Sin confirmar**. Con **B**, elige **Sigue vigente** y comprueba **Vigente** con dos votos. Espera al menos tres segundos antes de elegir **Ya no** con B: debe pasar a **Dudosa**, conservar dos votos y actualizar la fecha del último. Con A, pulsa **Actualizar línea**: el agregado cambia, pero la selección propia de A sigue siendo **Sigue vigente**. En el mapa, comprueba el trazo discontinuo y **Ocultar dudosas**; puedes forzar el refresco con **Actualizar mapa**.
+3. Con A, activa modo avión con Wi‑Fi apagado y cambia el voto. Debe verse **Voto pendiente** incluso tras reabrir. Al reconectar con A, debe quedar registrado, con una sola fila para el par cuenta/línea. La fecha corresponde al envío al servidor.
+4. En el **SQL Editor**, sustituye los UUID y simula a B para probar RLS. La primera consulta debe devolver solo el voto de B y la segunda un agregado con ambos votos. El Table Editor como administrador puede ver todas las filas y no sirve para comprobar esta restricción.
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = 'UUID-DE-B';
+select usuario_id, vigente from public.votos where linea_id = 'UUID-DE-LA-LINEA';
+select linea_id, cantidad, estado, ultimo_voto
+from public.vigencia_de_lineas(array['UUID-DE-LA-LINEA'::uuid]);
+rollback;
+```

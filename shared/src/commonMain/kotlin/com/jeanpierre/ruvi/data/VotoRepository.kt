@@ -147,7 +147,8 @@ internal fun describirFalloVoto(error: Exception, depuracion: Boolean): String {
         "42501" -> "No tienes permiso para sincronizar este voto."
         "PGRST202", "PGRST205" -> "La votación aún no está habilitada en el servidor."
         "23503" -> "La línea ya no está disponible para votar."
-        else -> "No se pudo sincronizar el voto."
+        else -> if (esRechazoPermanente(remoto?.code)) "El servidor rechazó este voto."
+                else "No se pudo sincronizar el voto."
     }
     return if (depuracion && remoto != null) "$claro (${remoto.code}: ${remoto.message})" else claro
 }

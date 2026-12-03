@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | B4a y B4b probadas; B4c implementada en Android para varias cuentas en un teléfono |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Fase B probada; C1 implementada en Android, pendiente de verificación en el proyecto alojado |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -63,7 +63,7 @@ domain/
 data/
   DriverFactory.kt     expect class (crear(): SqlDriver)
   RutaRepository.kt    guardar (simplifica y recalcula), observar rutas, consultar puntos
-  VotoRepository.kt    guarda votos locales con UUID y estado pendiente; UI prevista en C2
+  VotoRepository.kt    voto por cuenta y línea, cola, reintentos y caché de vigencia
   AuthRepositorySupabase.kt cliente de acceso por correo con persistencia de sesión
   SincronizacionRepositorySupabase.kt cola SQLite y RPC de subida, borrado y descarga
   DescargaMapa.kt      paginación por zona, vigencia de caché y aplicación de borrados
@@ -74,6 +74,7 @@ ui/
   RutaCanvas.kt        dibujo con Canvas; RESPALDO cuando el motor del mapa no carga
   FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre sugerido y tarifa
   DetalleRuta.kt       mapa o Canvas, estadísticas y borrado con confirmación
+  DetalleLinea.kt      galería, vigencia, voto propio y recorridos por sentido
   MapaRuta.kt          mapa de una ruta con cámara ajustada y botón 2D/3D
   MapaRutas.kt         mapa principal: trazas con nombre; tocar una abre el resumen
   MapaGrabacion.kt     mapa en vivo durante la grabación (sigue la posición)
@@ -115,7 +116,7 @@ Flujo actual:
 5. El formulario permite usar una línea existente, local o descargada, o crear otra. El repositorio conserva el UUID de la línea seleccionada, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, las trazas locales y descargadas comparten filtros. Tocar una abre una hoja con nombre, tipo, tarifa, distancia y autoría («Tuya» u «Otra persona»). «Ver detalle» está disponible desde el mapa para las trazas propias grabadas en ese teléfono; Mis rutas sigue mostrando las grabaciones locales.
 7. `PantallaAjustes` cambia el tema (persistido en `Preferencia`) y ofrece abrir los ajustes de batería del sistema.
-8. Leer el mapa, grabar y guardar son acciones de invitado. La primera cuenta que inicia sesión adopta las trazas de invitado, aunque todavía no pueda subirlas. Mis rutas muestra solo las trazas de esa cuenta y las de invitado. Los aportes de otra cuenta permanecen guardados; su copia pública, si ya se descargó, se puede ver en el mapa. Si se cierra sesión con rutas sin subir, Ruvi pide confirmación. «Votar vigencia» sigue pendiente de C2.
+8. Leer el mapa, grabar y guardar son acciones de invitado. La primera cuenta que inicia sesión adopta las trazas de invitado, aunque todavía no pueda subirlas. Mis rutas muestra solo las trazas de esa cuenta y las de invitado. Los aportes de otra cuenta permanecen guardados; su copia pública, si ya se descargó, se puede ver en el mapa. Si se cierra sesión con rutas sin subir, Ruvi pide confirmación. Votar requiere una cuenta y admite envío diferido.
 
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
@@ -123,7 +124,7 @@ Esquema SQLDelight actual (`Ruvi.sq`):
 - `SincronizacionTraza` guarda el estado efectivo, intentos, el próximo intento, el último error, si es permanente y el borrado pendiente. Conserva la cuenta de la operación; el dueño de `Traza` es la fuente para seleccionar trabajos y mostrar aportes.
 - `TrazaRemota` guarda geometrías descargadas por UUID, separadas de las grabaciones y sin tiempos ni precisión de los puntos. `ZonaDescargada` guarda la vigencia por zona y sesión. `BorradoTrazaLocal` impide que una respuesta atrasada vuelva a mostrar una traza borrada desde el teléfono. El cursor global de borrados se guarda en `Preferencia`.
 - `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
-- `Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync)`, único por usuario y línea.
+- `Voto` conserva una fila por cuenta y línea, con revisión local y estado de cola. `VigenciaCache` conserva los agregados públicos y su próxima caducidad.
 - `Preferencia(clave, valor)` para el tema y otras preferencias simples
 - `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
 
@@ -134,7 +135,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 - **MapLibre Compose cambió su API** entre versiones. Con la 0.20.0 se usa `rememberMapState(baseStyle = BaseStyle.Uri(...), initialCameraPosition = CameraPosition(center = Position(...), zoom = ...)) { ...capas... }` y luego `MaplibreMap(state = estado, modifier = ...)`. `CameraPosition` usa `center`, `bearing`, `pitch`, `padding` (no `target`). Ya **no existe** `rememberCameraState`. Los paquetes empiezan con `org.maplibre.compose...` (no `dev.sargunv...`). Los tipos `LineString` y `Position` vienen de `org.maplibre.spatialk.geojson`.
 - **El mapa necesita un runtime nativo aparte en Android.** Sin él la app se cierra con `UnsatisfiedLinkError: libmaplibre-native-c.so not found`. Hay que agregar `runtimeOnly` de `org.maplibre.compose:maplibre-compose-runtime-opengl-android` con **la misma versión** que la librería. Se eligió OpenGL por compatibilidad con el emulador.
 - **El emulador arranca ubicado en California.** Antes de grabar, fijar la ubicación en Ica (`-14.0678, -75.7286`) en Extended controls → Location, o la ruta tendrá un salto de miles de kilómetros.
-- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm`, B4b `2.sqm` y B4c `3.sqm`. Se puede actualizar conservando datos desde B3.
+- **Cambios en `Ruvi.sq` no migran la base existente sin un `.sqm`.** B4a incluye `1.sqm`, B4b `2.sqm`, B4c `3.sqm`, B5 `4.sqm` y C1 `5.sqm`. Se puede actualizar conservando datos desde B3.
 - **Android 12 o superior** no permite arrancar un servicio de ubicación desde segundo plano: la grabación solo se inicia con la app visible.
 - **Fabricantes como Xiaomi, Huawei u Oppo** pueden matar el servicio por ahorro de batería. Hay que avisar al usuario que excluya Ruvi de la optimización.
 - **Binarios de 32 bits (armeabi-v7a):** versiones anteriores del motor de MapLibre no los incluían. La 0.20.0 parece incluirlos (confirmar en un celular real).
@@ -152,7 +153,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0–B4b están terminadas y probadas por el autor; las migraciones hasta la 7 están aplicadas en Supabase. B4c está implementada y queda su prueba manual con dos cuentas en el mismo emulador. B5 está implementada después de la confirmación del autor; queda aplicar la migración 8 y probar el flujo completo con el proyecto alojado.
+Las fases A, U y B están terminadas y probadas por el autor; las migraciones hasta la 8 están aplicadas en Supabase. C1 está implementada: falta aplicar la migración 9 y probar con dos cuentas en el proyecto alojado. Pausa obligatoria antes de C2 y C3.
 
 ### Fase A: MVP local (completada)
 
@@ -233,13 +234,19 @@ La migración [`20261201000700_descargar_trazas.sql`](supabase/migrations/202612
 
 La migración local `4.sqm` se aplica al instalar encima de B4c. `FotosRepository` persiste los JPEG pendientes en SQLite, espera que exista la línea en Supabase y reintenta con la sesión del dueño; borrar sin red deja un trabajo pendiente. Las miniaturas públicas se cargan al mostrarse y usan una caché en disco de 24 MB. Se reutiliza el cliente de Supabase para imágenes públicas en lugar de añadir Coil.
 
-En Supabase aplica solo [`20261202000100_fotos_linea.sql`](supabase/migrations/20261202000100_fotos_linea.sql). [`supabase/README.md`](supabase/README.md#comprobar-b5-en-el-emulador) incluye la prueba manual y el tamaño medido en el emulador.
+En Supabase ya se aplicó [`20261202000100_fotos_linea.sql`](supabase/migrations/20261202000100_fotos_linea.sql). [`supabase/README.md`](supabase/README.md#comprobar-b5-en-el-emulador) incluye la prueba manual y el tamaño medido en el emulador.
 
 ### Fase C: participación
 
-**C1. Detalle de línea:** recorrido, tarifa, última actualización, número de votos.
-**C2. Votos de vigencia** ("Sigue vigente" o "Ya no") con fecha, uno por usuario y línea.
-**C3. Reportar** rutas incorrectas o abusivas.
+**C1. Votos de vigencia y detalle de línea (implementados en Android).** El voto se guarda por cuenta y línea y se sincroniza cuando vuelve la conexión con esa misma cuenta. El servidor permite un cambio efectivo cada tres segundos y calcula los estados con los últimos 90 días. Solo se lee el voto propio; la RPC pública devuelve agregados. El detalle conserva las fotos, muestra recorridos por sentido y el voto actual. En el mapa, las líneas dudosas tienen trazos discontinuos y se pueden ocultar.
+
+Aplica solo [`20261203000100_vigencia_lineas.sql`](supabase/migrations/20261203000100_vigencia_lineas.sql) en el SQL Editor. La actualización local `5.sqm` es automática al instalar encima de B5. Las comprobaciones con dos cuentas están en [`supabase/README.md`](supabase/README.md#prueba-con-dos-cuentas).
+
+**Verificación de C1:** compilación Android y 60 pruebas de host aprobadas. En PostgreSQL local se comprobaron la lectura privada, los agregados públicos, el límite de frecuencia y la exclusión de votos con más de 90 días.
+
+**C2. Reportes y fusión de duplicados:** pendiente de «continúa con C2».
+
+**C3. Moderación y requisitos de cuenta:** pendiente de «continúa con C3».
 
 ### Fase D: offline y datos reales
 

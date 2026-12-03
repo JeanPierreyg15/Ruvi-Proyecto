@@ -131,6 +131,9 @@ internal fun DetalleLinea(
                             errorMiVoto?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             TextButton(onClick = { revision++ }) { Text("Reintentar consulta") }
                         }
+                        else -> TextButton(
+                            onClick = { revision++ }, modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Actualizar línea") }
                     }
                 }
             }
