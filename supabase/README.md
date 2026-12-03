@@ -116,3 +116,17 @@ rollback;
 3. Con B y las rutas ya visibles, activa modo avión, apaga el Wi‑Fi y vuelve a abrir Ruvi. Debe mostrar el aviso **Sin conexión** y dibujar las rutas en caché sobre un fondo liso. El mapa base de calles no se descarga para uso sin conexión en B4b.
 4. Con A y conexión, borra uno de los recorridos. En **Table Editor → trazas**, su fila debe desaparecer. En `trazas_borradas` debe haber una fila con su `traza_id` y `orden`; `lineas` y la segunda traza se conservan. Vuelve a conectar B y pulsa **Actualizar mapa** para saltar los 15 minutos de vigencia: debe desaparecer la misma traza. Prueba modo avión otra vez y verifica que la traza borrada no reaparezca.
 5. Con B, graba un recorrido cuyos dos extremos estén a menos de 150 m de la traza que queda. En **Guardar ruta**, revisa que se sugiera la línea de A y guarda como **Existente**. En **Table Editor → trazas** debe aparecer un UUID de traza nuevo, con el `usuario_id` de B y el mismo `linea_id`; no debe crearse otra línea.
+
+## Acceso público al registro de borrados
+
+B4c no requiere SQL nuevo en Supabase. La migración 7 activa RLS de lectura para `anon` y `authenticated`, y los permisos por columna limitan el feed a `orden` y `traza_id`. Comprueba ambos roles desde el SQL Editor:
+
+```sql
+select rol,
+       has_column_privilege(rol, 'public.trazas_borradas', 'orden', 'SELECT') as lee_orden,
+       has_column_privilege(rol, 'public.trazas_borradas', 'traza_id', 'SELECT') as lee_traza,
+       has_column_privilege(rol, 'public.trazas_borradas', 'usuario_id', 'SELECT') as lee_cuenta
+from (values ('anon'), ('authenticated')) as roles(rol);
+```
+
+Para ambos roles, deben salir `true`, `true` y `false`. El Table Editor usa permisos administrativos y puede mostrar columnas que la app no puede leer.
