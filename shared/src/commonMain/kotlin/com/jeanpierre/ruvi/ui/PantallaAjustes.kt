@@ -50,6 +50,7 @@ fun PantallaAjustes(
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
     onSolicitudes: (() -> Unit)?,
+    onRevision: (() -> Unit)?,
     onCambiarTema: (Tema) -> Unit,
     onAbrirAjustesBateria: () -> Unit
 ) {
@@ -61,6 +62,13 @@ fun PantallaAjustes(
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
             SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion, onSolicitudes)
+            if (onRevision != null) {
+                SeccionAjustes("Moderación") {
+                    TextButton(onClick = onRevision, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Revisar pendientes")
+                    }
+                }
+            }
             SeccionAjustes("Apariencia") {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {

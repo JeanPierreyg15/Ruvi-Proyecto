@@ -45,6 +45,7 @@ import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
 import com.jeanpierre.ruvi.ui.PantallaSolicitudes
+import com.jeanpierre.ruvi.ui.PantallaRevisionModeracion
 import com.jeanpierre.ruvi.ui.RecorridoLinea
 import com.jeanpierre.ruvi.ui.ServiciosFotos
 import com.jeanpierre.ruvi.ui.descripcionAccion
@@ -310,19 +311,38 @@ fun App(
                     }
                 }
                 Pantalla.Solicitudes -> PantallaSolicitudes(cuentaLocal, moderacion) { navegador.atras() }
-                Pantalla.Ajustes -> PantallaAjustes(
-                    tema = tema,
-                    sesion = sesion,
-                    hayRutasSinSubir = rutasVisibles.any { it.pendiente && !it.borradoPendiente },
-                    onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
-                    onCerrarSesion = auth::cerrarSesion,
-                    onSolicitudes = cuentaLocal?.let { { navegador.ir(Pantalla.Solicitudes) } },
-                    onCambiarTema = { nuevo ->
-                        tema = nuevo
-                        ajustes.guardarTema(nuevo)
-                    },
-                    onAbrirAjustesBateria = onAbrirAjustesBateria
-                )
+                Pantalla.RevisionModeracion -> PantallaRevisionModeracion(
+                    (sesion as? EstadoSesion.Autenticada)?.usuarioId, desconectado, moderacion
+                ) { navegador.atras() }
+                Pantalla.Ajustes -> {
+                    val cuentaVerificada = (sesion as? EstadoSesion.Autenticada)?.usuarioId
+                    var esAdmin by remember(cuentaVerificada, desconectado) { mutableStateOf(false) }
+                    LaunchedEffect(cuentaVerificada, desconectado) {
+                        if (cuentaVerificada != null && !desconectado) {
+                            esAdmin = try {
+                                moderacion.esAdmin()
+                            } catch (cancelacion: CancellationException) {
+                                throw cancelacion
+                            } catch (_: Exception) {
+                                false
+                            }
+                        }
+                    }
+                    PantallaAjustes(
+                        tema = tema,
+                        sesion = sesion,
+                        hayRutasSinSubir = rutasVisibles.any { it.pendiente && !it.borradoPendiente },
+                        onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
+                        onCerrarSesion = auth::cerrarSesion,
+                        onSolicitudes = cuentaLocal?.let { { navegador.ir(Pantalla.Solicitudes) } },
+                        onRevision = if (esAdmin) ({ navegador.ir(Pantalla.RevisionModeracion) }) else null,
+                        onCambiarTema = { nuevo ->
+                            tema = nuevo
+                            ajustes.guardarTema(nuevo)
+                        },
+                        onAbrirAjustesBateria = onAbrirAjustesBateria
+                    )
+                }
                 is Pantalla.Acceso -> PantallaAcceso(
                     auth = auth,
                     motivo = pantalla.motivo.solicitud,

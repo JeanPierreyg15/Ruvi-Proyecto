@@ -9,6 +9,7 @@ import com.jeanpierre.ruvi.domain.MAXIMO_INTENTOS_SYNC
 import com.jeanpierre.ruvi.domain.MotivoReporte
 import com.jeanpierre.ruvi.domain.ObjetivoReporte
 import com.jeanpierre.ruvi.domain.ResultadoSolicitud
+import com.jeanpierre.ruvi.domain.RevisionPendiente
 import com.jeanpierre.ruvi.domain.SolicitudModeracion
 import com.jeanpierre.ruvi.domain.caracteresDeComentario
 import com.jeanpierre.ruvi.domain.demoraReintentoMs
@@ -79,7 +80,7 @@ class ModeracionRepository internal constructor(
 
     suspend fun candidatas(linea: String) = checkNotNull(remoto).candidatas(linea)
     suspend fun esAdmin(): Boolean = remoto?.esAdmin() ?: false
-    suspend fun pendientes(despues: String?) = checkNotNull(remoto).pendientes(despues)
+    internal suspend fun pendientes(despues: RevisionPendiente?) = checkNotNull(remoto).pendientes(despues)
 
     suspend fun resolverLinea(id: String): String {
         val principal = remoto?.lineaActual(id) ?: return id

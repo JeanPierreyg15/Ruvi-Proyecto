@@ -13,6 +13,7 @@ sealed interface Pantalla {
     data class Detalle(val id: String) : Pantalla
     data class DetalleLinea(val id: String) : Pantalla
     data object Solicitudes : Pantalla
+    data object RevisionModeracion : Pantalla
     data class Acceso(val motivo: MotivoAcceso) : Pantalla
 }
 

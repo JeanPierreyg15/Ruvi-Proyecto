@@ -6,7 +6,6 @@ import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.RevisionPendiente
 import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
@@ -22,7 +21,7 @@ internal interface FuenteModeracion {
     suspend fun lineaActual(id: String): Linea?
     suspend fun candidatas(id: String): List<CandidataFusion>
     suspend fun esAdmin(): Boolean
-    suspend fun pendientes(despues: String?): List<RevisionPendiente>
+    suspend fun pendientes(despues: RevisionPendiente?): List<RevisionPendiente>
 }
 
 internal class FuenteModeracionSupabase(private val remoto: Postgrest) : FuenteModeracion {
@@ -54,9 +53,10 @@ internal class FuenteModeracionSupabase(private val remoto: Postgrest) : FuenteM
 
     override suspend fun esAdmin() = Json.parseToJsonElement(remoto.rpc("es_admin_ruvi").data).jsonPrimitive.boolean
 
-    override suspend fun pendientes(despues: String?): List<RevisionPendiente> =
+    override suspend fun pendientes(despues: RevisionPendiente?): List<RevisionPendiente> =
         filas("admin_pendientes", buildJsonObject {
-            if (despues == null) put("p_despues", JsonNull) else put("p_despues", despues)
+            put("p_despues", despues?.id)
+            put("p_clase", despues?.tipo)
         }).map {
             RevisionPendiente(it.texto("id"), it.texto("clase"), it.texto("linea"),
                 it.getValue("destino").jsonPrimitive.contentOrNull, it.getValue("motivo").jsonPrimitive.contentOrNull,

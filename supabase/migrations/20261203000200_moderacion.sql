@@ -325,7 +325,7 @@ begin
 end;
 $$;
 
-create function public.admin_pendientes(p_despues uuid default null)
+create function public.admin_pendientes(p_despues uuid default null, p_clase text default null)
 returns table (
     id uuid, clase text, linea text, destino text, motivo text, comentario text, fecha timestamptz
 )
@@ -342,11 +342,12 @@ begin
         select f.id, 'fusion', a.nombre, b.nombre, null, null, f.creada_en
         from public.propuestas_fusion f join public.lineas a on a.id = f.origen_id
         join public.lineas b on b.id = f.destino_id where f.estado = 'pendiente'
-    ) p where p_despues is null or p.id > p_despues order by p.id limit 100;
+    ) p where p_despues is null or (p.id, p.clase) > (p_despues, p_clase)
+    order by p.id, p.clase limit 100;
 end;
 $$;
-revoke execute on function public.admin_pendientes(uuid) from public, anon, authenticated;
-grant execute on function public.admin_pendientes(uuid) to authenticated;
+revoke execute on function public.admin_pendientes(uuid, text) from public, anon, authenticated;
+grant execute on function public.admin_pendientes(uuid, text) to authenticated;
 
 create function public.catalogo_de_linea(p_linea_id uuid)
 returns table (id uuid, nombre text, tipo text, tarifa numeric)
