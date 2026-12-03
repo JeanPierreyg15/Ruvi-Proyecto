@@ -8,6 +8,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.jeanpierre.ruvi.domain.ParametrosGps
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.UbicacionProvider
 
@@ -20,8 +21,9 @@ class UbicacionProviderAndroid(context: Context) : UbicacionProvider {
     override fun iniciar(onPunto: (PuntoGps) -> Unit) {
         if (callback != null) return
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
-            .setMinUpdateIntervalMillis(2000L)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, ParametrosGps.INTERVALO_MS)
+            .setMinUpdateIntervalMillis(ParametrosGps.INTERVALO_MS)
+            .setMinUpdateDistanceMeters(ParametrosGps.DISTANCIA_MINIMA_M)
             .build()
 
         callback = object : LocationCallback() {
@@ -32,7 +34,7 @@ class UbicacionProviderAndroid(context: Context) : UbicacionProvider {
                             lat = loc.latitude,
                             lon = loc.longitude,
                             tiempoMs = loc.time,
-                            precisionM = loc.accuracy
+                            precisionM = loc.accuracy.takeIf { loc.hasAccuracy() }
                         )
                     )
                 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.ParametrosGps
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.util.formatoDistancia
@@ -144,12 +145,13 @@ private fun PanelGrabacion(
     }
     val precision = ultimoPunto?.precisionM
     // El último punto puede llegar justo después de la actualización del cronómetro.
-    val senalReciente = ultimoPunto != null && ahoraMs - ultimoPunto.tiempoMs in -1_000L..12_000L
+    val puntoReciente = ultimoPunto != null && ahoraMs - ultimoPunto.tiempoMs in -1_000L..ParametrosGps.VIGENCIA_INDICADOR_MS
     val colores = MaterialTheme.colorScheme
     val (estadoGps, colorGps) = when {
         !grabando -> "GPS en espera" to colores.onSurfaceVariant
-        !senalReciente || precision == null -> "GPS sin señal" to colores.error
-        precision <= 15f -> "GPS: señal buena" to colores.primary
+        ultimoPunto == null -> "Esperando buena señal" to colores.tertiary
+        !puntoReciente || precision == null -> "GPS: sin puntos recientes" to colores.onSurfaceVariant
+        precision <= ParametrosGps.PRECISION_BUENA_M -> "GPS: señal buena" to colores.primary
         else -> "GPS: señal regular" to colores.tertiary
     }
 

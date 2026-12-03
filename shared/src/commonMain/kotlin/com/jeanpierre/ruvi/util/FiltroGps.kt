@@ -1,11 +1,13 @@
 package com.jeanpierre.ruvi.util
 
 import com.jeanpierre.ruvi.domain.PuntoGps
+import com.jeanpierre.ruvi.domain.ParametrosGps
 
 /**
  * Filtro incremental de calidad del GPS.
  *
- * - Descarta puntos con precisión peor a [precisionMaxM].
+ * - Espera una precisión válida de hasta [precisionMaxM] desde el primer punto.
+ * - Descarta desplazamientos menores a [ParametrosGps.DISTANCIA_MINIMA_M] desde el último punto aceptado.
  * - Descarta saltos que implicarían una velocidad mayor a [velocidadMaxMs].
  * - Si se encadenan [saltosParaReanclar] saltos imposibles se asume que el
  *   punto ancla estaba mal (por ejemplo, el primer punto del emulador en
@@ -13,9 +15,9 @@ import com.jeanpierre.ruvi.domain.PuntoGps
  *   traza buena que venga después.
  */
 class FiltroGps(
-    private val precisionMaxM: Float = 50f,
-    private val velocidadMaxMs: Double = 40.0,
-    private val saltosParaReanclar: Int = 3
+    private val precisionMaxM: Float = ParametrosGps.PRECISION_MAXIMA_M,
+    private val velocidadMaxMs: Double = ParametrosGps.VELOCIDAD_MAXIMA_M_S,
+    private val saltosParaReanclar: Int = ParametrosGps.SALTOS_PARA_REANCLAR
 ) {
     private var ultimo: PuntoGps? = null
     private var saltosSeguidos = 0
@@ -26,7 +28,8 @@ class FiltroGps(
     }
 
     fun aceptar(punto: PuntoGps): Boolean {
-        if ((punto.precisionM ?: 0f) > precisionMaxM) return false
+        val precision = punto.precisionM ?: return false
+        if (precision !in 0f..precisionMaxM) return false
 
         val anterior = ultimo
         if (anterior == null) {
@@ -39,6 +42,10 @@ class FiltroGps(
         if (dtS <= 0.0) return false
 
         val distancia = distanciaMetros(anterior, punto)
+        if (distancia < ParametrosGps.DISTANCIA_MINIMA_M) {
+            saltosSeguidos = 0
+            return false
+        }
         if (distancia / dtS > velocidadMaxMs) {
             saltosSeguidos++
             if (saltosSeguidos >= saltosParaReanclar) {
