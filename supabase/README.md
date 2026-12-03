@@ -17,6 +17,7 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 5 | [`20261201000500_sentido_de_traza.sql`](migrations/20261201000500_sentido_de_traza.sql) | Sentido opcional en trazas y en el resultado de la RPC. |
    | 6 | [`20261201000600_sincronizar_trazas.sql`](migrations/20261201000600_sincronizar_trazas.sql) | RPC `subir_traza` y `borrar_traza`, más el registro de borrados. Si ya aplicaste hasta la 5, ejecuta solo la 6 para B4a. |
    | 7 | [`20261201000700_descargar_trazas.sql`](migrations/20261201000700_descargar_trazas.sql) | Lectura paginada y simplificada del recuadro, y cursor público de borrados. Si ya aplicaste hasta la 6, ejecuta solo la 7 para B4b. |
+   | 8 | [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) | Bucket de las fotos, catálogo y cupos por línea y usuario. Si ya aplicaste hasta la 7, ejecuta solo la 8 para B5. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
@@ -134,3 +135,15 @@ Para ambos roles, deben salir `true`, `true` y `false`. El Table Editor usa perm
 ## B5: fotos de líneas
 
 Aplica [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) en **SQL Editor** después de B4b. Crea el bucket público `fotos-lineas`, limitado a JPEG de 300 000 bytes, y `fotos_linea`. Cada cuenta reserva hasta tres UUID por línea, sube el archivo a su carpeta y publica la fila cuando el archivo existe. Solo el dueño puede reservar, publicar o borrar sus fotos. Para borrar, elimina primero el archivo mediante la API de Storage y después su fila; no borres archivos con SQL.
+
+### Comprobar B5 en el emulador
+
+1. Instala encima de B4c; SQLite se actualiza automáticamente. Con la cuenta A, graba una ruta y adjunta una imagen con **Elegir foto**. Guarda y abre **Ver fotos de la línea** desde Mis rutas o el mapa. Agrega otra con **Tomar foto**. Android abre el selector y la cámara del sistema sin pedir permisos generales de galería o de cámara.
+2. Confirma que ambas pasan a **Subida**. En **Table Editor → fotos_linea**, cada foto debe tener su UUID, el `linea_id` compartido y el `usuario_id` de A. Para cada fila con `publicada = true`, debe existir un JPEG en **Storage → fotos-lineas**, en `ruta_storage`. Con una tercera foto de A, Ruvi debe impedir agregar una cuarta a esa línea; otra cuenta tiene su propio cupo.
+3. En modo avión, con el Wi‑Fi apagado, agrega una foto donde quede cupo. Debe quedar **Pendiente** incluso si cierras y abres Ruvi. Al reconectar con A, debe subirse una vez. Si la foto acompaña una línea nueva, se sube después del recorrido que publica la línea.
+4. Abre la línea como invitado o con B. Deben aparecer las fotos publicadas; B puede agregar, pero no eliminar las de A. Sin conexión se muestran las miniaturas ya almacenadas y un marcador para las que falten.
+5. Con A, en modo avión confirma **Eliminar foto** en una foto subida. Debe quedar como **Borrado pendiente**. Reconecta con A y comprueba que desaparezcan el objeto y su fila. En B, vuelve a abrir la galería con conexión para comprobar que ya no se lista.
+
+### Tamaño observado
+
+El procesador de Android produjo una media de **197 kB** por foto en cinco imágenes de prueba en el emulador API 37 (rango: 65–286 kB). Es una muestra pequeña. El [plan Free de Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase#variable-usage-fees-and-quotas) incluye **1 GB de Storage por organización**: aproximadamente 5 000 fotos a la media observada, o 3 300 si todas rozan 300 kB, antes de contar otros archivos. La transferencia se mide aparte.

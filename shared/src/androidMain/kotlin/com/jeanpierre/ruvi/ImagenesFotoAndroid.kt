@@ -3,6 +3,7 @@ package com.jeanpierre.ruvi
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.AtomicFile
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.jeanpierre.ruvi.ui.ImagenesFoto
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,14 @@ class ImagenesFotoAndroid(contexto: Context) : ImagenesFoto {
         imagen
     }
 
-    private fun decodificar(jpeg: ByteArray) =
-        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 4 })
-            ?.asImageBitmap()
+    private fun decodificar(jpeg: ByteArray): ImageBitmap? {
+        val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opciones)
+        if (opciones.outWidth <= 0 || opciones.outHeight <= 0) return null
+        val lado = maxOf(opciones.outWidth, opciones.outHeight)
+        opciones.inJustDecodeBounds = false
+        opciones.inSampleSize = 1
+        while (lado / opciones.inSampleSize > 480) opciones.inSampleSize *= 2
+        return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opciones)?.asImageBitmap()
+    }
 }

@@ -1,6 +1,8 @@
 package com.jeanpierre.ruvi
 
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -8,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +29,14 @@ class CapturaFotoAndroid : CapturaFoto {
         val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) alRecibir(EntradaFoto(uri.toString()))
         }
-        val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { guardada ->
+        val contratoCamara = remember {
+            object : ActivityResultContracts.TakePicture() {
+                override fun createIntent(context: Context, input: Uri): Intent =
+                    super.createIntent(context, input)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+        }
+        val camara = rememberLauncherForActivityResult(contratoCamara) { guardada ->
             val referencia = destino
             destino = null
             if (referencia != null) {

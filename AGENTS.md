@@ -152,7 +152,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A y U están terminadas en Android. B0–B4b están terminadas y probadas por el autor; las migraciones hasta la 7 están aplicadas en Supabase. B4c está implementada; queda la prueba manual con dos cuentas en el mismo emulador. B5 queda en pausa hasta la confirmación «continúa con B5».
+Las fases A y U están terminadas en Android. B0–B4b están terminadas y probadas por el autor; las migraciones hasta la 7 están aplicadas en Supabase. B4c está implementada y queda su prueba manual con dos cuentas en el mismo emulador. B5 está implementada después de la confirmación del autor; queda aplicar la migración 8 y probar el flujo completo con el proyecto alojado.
 
 ### Fase A: MVP local (completada)
 
@@ -229,7 +229,11 @@ La migración [`20261201000700_descargar_trazas.sql`](supabase/migrations/202612
 
 **Prueba manual de B4c:** graba como invitado e inicia sesión con A para comprobar la adopción. Con A, graba en modo avión, confirma el aviso al cerrar sesión y vuelve a conectarte con B. B no debe ver la grabación pendiente de A en Mis rutas ni subirla; solo verá el aviso discreto de que hay pendientes de otra cuenta. Al volver a A reaparece y se sincroniza. Prueba también un nombre y tipo ya descargado en «Nueva» y verifica que «Usar línea existente» preselecciona su UUID.
 
-**B5. Fotos opcionales** de la línea con Supabase Storage.
+**B5. Fotos opcionales (implementadas en Android).** El formulario permite adjuntar fotos y el detalle de la línea muestra una galería pública. Se pueden agregar hasta tres fotos por línea y cuenta; solo el dueño puede borrar. Android abre el selector y la cámara del sistema por medio de `FileProvider`, sin pedir permisos amplios ni `CAMERA`. `ProcesadorFotoAndroid` aplica la orientación y crea un JPEG nuevo sin copiar EXIF, con lado mayor de hasta 1280 px, calidad inicial 80 y menos de 300 kB.
+
+La migración local `4.sqm` se aplica al instalar encima de B4c. `FotosRepository` persiste los JPEG pendientes en SQLite, espera que exista la línea en Supabase y reintenta con la sesión del dueño; borrar sin red deja un trabajo pendiente. Las miniaturas públicas se cargan al mostrarse y usan una caché en disco de 24 MB. Se reutiliza el cliente de Supabase para imágenes públicas en lugar de añadir Coil.
+
+En Supabase aplica solo [`20261202000100_fotos_linea.sql`](supabase/migrations/20261202000100_fotos_linea.sql). [`supabase/README.md`](supabase/README.md#comprobar-b5-en-el-emulador) incluye la prueba manual y el tamaño medido en el emulador.
 
 ### Fase C: participación
 
