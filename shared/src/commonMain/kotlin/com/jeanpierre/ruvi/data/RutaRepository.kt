@@ -31,9 +31,17 @@ data class RutaResumen(
     val puedeEstarEnNube: Boolean,
     val ultimoError: String?
 ) {
+    val pendiente: Boolean get() = traza.estadoSync != "sincronizado"
+
     fun puedeEliminar(cuenta: String?): Boolean =
         !borradoPendiente && if (usuarioId == null) traza.estadoSync == "pendiente" else usuarioId == cuenta
 }
+
+internal fun List<RutaResumen>.visiblesPara(cuenta: String?): List<RutaResumen> =
+    filter { it.usuarioId == null || it.usuarioId == cuenta }
+
+internal fun List<RutaResumen>.hayPendientesDeOtraCuenta(cuenta: String?): Boolean =
+    any { it.pendiente && it.usuarioId != null && it.usuarioId != cuenta }
 
 class RutaRepository(private val db: RuviDatabase) {
     fun guardar(ruta: Ruta, destino: DestinoTraza, sentido: Sentido?, usuarioId: String? = null) {
@@ -106,15 +114,19 @@ class RutaRepository(private val db: RuviDatabase) {
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
 
-    fun trazasParaSugerencia(): List<TrazaCandidata> {
-        val locales = db.ruviQueries.trazasParaSugerencia().executeAsList().groupBy { it.traza_id }.values.map { filas ->
+    fun trazasParaSugerencia(cuenta: String? = null): List<TrazaCandidata> {
+        val locales = db.ruviQueries.trazasParaSugerencia(cuenta).executeAsList().groupBy { it.traza_id }
+        val candidatas = locales.values.map { filas ->
             TrazaCandidata(
                 filas.first().linea_id,
                 filas.map { PuntoGps(it.lat, it.lon, it.tiempo_ms, it.precision_m?.toFloat()) }
             )
         }
-        return locales + listarRemotas().map { TrazaCandidata(it.linea.id, it.puntos) }
+        return candidatas + listarRemotas().filterNot { it.id in locales }.map { TrazaCandidata(it.linea.id, it.puntos) }
     }
+
+    fun catalogoPara(cuenta: String?): List<Linea> =
+        db.ruviQueries.catalogoPara(cuenta).executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
 
     fun puntos(trazaId: String): List<PuntoGps> =
         db.ruviQueries.puntosDeTraza(trazaId).executeAsList().map {

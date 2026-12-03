@@ -36,6 +36,7 @@ import com.jeanpierre.ruvi.util.formatoDistancia
 @Composable
 fun PantallaMisAportes(
     rutas: List<RutaResumen>,
+    hayPendientesDeOtraCuenta: Boolean,
     oscuro: Boolean,
     cuenta: String?,
     desconectado: Boolean,
@@ -50,20 +51,28 @@ fun PantallaMisAportes(
             contentPadding = PaddingValues(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            if (rutas.any { it.traza.estadoSync != "sincronizado" }) {
+            val pendientes = rutas.count { it.pendiente }
+            if (pendientes > 0) {
                 item {
+                    val cantidad = if (pendientes == 1) "1 ruta pendiente" else "$pendientes rutas pendientes"
                     val mensaje = when {
-                        desconectado -> "Hay cambios pendientes. Se sincronizarán al volver la conexión."
-                        cuenta == null -> "Hay cambios pendientes. Inicia sesión para sincronizarlos."
-                        rutas.any { it.traza.estadoSync == "error" && it.usuarioId == cuenta } ->
-                            "Hay cambios pendientes. Puedes reintentar la sincronización."
-                        rutas.any { it.traza.estadoSync != "sincronizado" && it.usuarioId != null && it.usuarioId != cuenta } ->
-                            "Algunos cambios pendientes requieren la cuenta que los subió."
-                        else -> "Hay cambios pendientes de sincronizar."
+                        cuenta == null -> "$cantidad. Inicia sesión para sincronizar."
+                        desconectado -> "$cantidad. Sin conexión."
+                        else -> "$cantidad de sincronizar."
                     }
                     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
                         Text(mensaje, Modifier.fillMaxWidth().padding(Espacio.corto))
                     }
+                }
+            }
+            if (hayPendientesDeOtraCuenta) {
+                item {
+                    Text(
+                        "Hay cambios pendientes de otra cuenta. Inicia sesión con esa cuenta para verlos.",
+                        Modifier.fillMaxWidth().padding(Espacio.corto),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             if (rutas.isEmpty()) {

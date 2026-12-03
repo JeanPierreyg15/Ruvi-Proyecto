@@ -76,7 +76,7 @@ abstract class DescargaMapaTest {
 
         assertEquals("compartida", rutas.listar().single().traza.id)
         assertEquals(puntos, rutas.puntos("compartida"))
-        val descargada = rutas.listarRemotas().single()
+        val descargada = rutas.listarRemotas().single { it.id != local.traza.id }
         assertEquals("solo-remota", descargada.id)
         assertEquals("dueña", descargada.propiaDe)
         assertTrue(descargada.puntos.all { it.tiempoMs == 0L && it.precisionM == null })

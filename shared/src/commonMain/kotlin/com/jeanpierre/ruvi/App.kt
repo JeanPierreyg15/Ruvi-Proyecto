@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.AjustesRepository
 import com.jeanpierre.ruvi.data.RutaRepository
+import com.jeanpierre.ruvi.data.hayPendientesDeOtraCuenta
+import com.jeanpierre.ruvi.data.visiblesPara
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.Grabador
@@ -88,6 +90,8 @@ fun App(
             is EstadoSesion.NoVerificada -> cuenta.usuarioId
             else -> null
         }
+        val rutasVisibles = remember(rutas, cuentaLocal) { rutas.visiblesPara(cuentaLocal) }
+        val remotas by repositorio.rutasRemotas.collectAsState(initial = emptyList())
         var avisoCuenta by rememberSaveable { mutableStateOf<String?>(null) }
 
         fun reintentar(id: String) {
@@ -111,9 +115,9 @@ fun App(
 
         val pendiente = grabador.pendiente
         if (pendiente != null) {
-            val lineas = remember(pendiente.id, rutas) { repositorio.listarLineas() }
-            val coincidencia = remember(pendiente.id, rutas) {
-                sugerirLinea(pendiente.puntos, repositorio.trazasParaSugerencia())
+            val lineas = remember(pendiente.id, rutasVisibles, remotas, cuentaLocal) { repositorio.catalogoPara(cuentaLocal) }
+            val coincidencia = remember(pendiente.id, rutasVisibles, remotas, cuentaLocal) {
+                sugerirLinea(pendiente.puntos, repositorio.trazasParaSugerencia(cuentaLocal))
             }
             val nombreSugerido = remember(lineas) {
                 val nombres = lineas.map { it.nombre.trim().lowercase() }.toSet()
@@ -139,9 +143,8 @@ fun App(
         MarcoNavegacion(pantalla, navegador::seleccionar) {
             when (pantalla) {
                 Pantalla.Principal -> {
-                    val remotas by repositorio.rutasRemotas.collectAsState(initial = emptyList())
                     PantallaPrincipal(
-                        rutas = rutas.filterNot { it.borradoPendiente },
+                        rutas = rutasVisibles.filterNot { it.borradoPendiente },
                         remotas = remotas,
                         oscuro = oscuro,
                         desconectado = desconectado,
@@ -180,7 +183,8 @@ fun App(
                     }
                 }
                 Pantalla.MisAportes -> PantallaMisAportes(
-                    rutas = rutas,
+                    rutas = rutasVisibles,
+                    hayPendientesDeOtraCuenta = rutas.hayPendientesDeOtraCuenta(cuentaLocal),
                     oscuro = oscuro,
                     cuenta = cuentaLocal,
                     desconectado = desconectado,
@@ -189,7 +193,7 @@ fun App(
                     onGrabar = { navegador.ir(Pantalla.Grabar) }
                 )
                 is Pantalla.Detalle -> {
-                    val resumen = rutas.firstOrNull { it.traza.id == pantalla.id }
+                    val resumen = rutasVisibles.firstOrNull { it.traza.id == pantalla.id }
                     if (resumen == null) {
                         LaunchedEffect(pantalla.id) { navegador.atras() }
                     } else {

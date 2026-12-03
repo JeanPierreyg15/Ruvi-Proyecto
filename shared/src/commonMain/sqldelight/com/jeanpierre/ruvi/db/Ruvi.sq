@@ -109,7 +109,14 @@ INSERT INTO PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)
 VALUES (?, ?, ?, ?, ?, ?);
 
 listarLineas:
-SELECT * FROM Linea ORDER BY nombre COLLATE NOCASE, id;
+ SELECT * FROM Linea ORDER BY nombre COLLATE NOCASE, id;
+
+catalogoPara:
+SELECT * FROM Linea
+WHERE EXISTS (SELECT 1 FROM Traza WHERE linea_id = Linea.id AND (usuario_id IS NULL OR usuario_id = :usuario))
+   OR EXISTS (SELECT 1 FROM TrazaRemota WHERE linea_id = Linea.id)
+   OR NOT EXISTS (SELECT 1 FROM Traza WHERE linea_id = Linea.id)
+ORDER BY nombre COLLATE NOCASE, id;
 
 lineaPorId:
 SELECT * FROM Linea WHERE id = ?;
@@ -124,8 +131,7 @@ WHERE id = :id AND (nombre != :nombre OR tipo != :tipo OR tarifa != :tarifa);
 insertarTrazaRemota:
 INSERT OR IGNORE INTO TrazaRemota(id, linea_id, distancia_m, coordenadas, propia_de)
 SELECT :id, :linea, :distancia, :coordenadas, :propia
-WHERE NOT EXISTS (SELECT 1 FROM Traza WHERE id = :id)
-  AND NOT EXISTS (SELECT 1 FROM BorradoTrazaLocal WHERE id = :id);
+WHERE NOT EXISTS (SELECT 1 FROM BorradoTrazaLocal WHERE id = :id);
 
 actualizarTrazaRemota:
 UPDATE TrazaRemota
@@ -136,7 +142,7 @@ WHERE id = :id;
 listarRemotas:
 SELECT TrazaRemota.*, Linea.nombre, Linea.tipo, Linea.tarifa
 FROM TrazaRemota JOIN Linea ON Linea.id = TrazaRemota.linea_id
-WHERE NOT EXISTS (SELECT 1 FROM Traza WHERE Traza.id = TrazaRemota.id)
+WHERE NOT EXISTS (SELECT 1 FROM SincronizacionTraza WHERE traza_id = TrazaRemota.id AND borrar = 1)
 ORDER BY TrazaRemota.id;
 
 eliminarTrazaRemota:
@@ -173,7 +179,8 @@ SELECT * FROM PuntoTraza WHERE traza_id = ? ORDER BY orden;
 trazasParaSugerencia:
 SELECT Traza.linea_id, PuntoTraza.*
 FROM Traza JOIN PuntoTraza ON PuntoTraza.traza_id = Traza.id
-WHERE NOT EXISTS (SELECT 1 FROM SincronizacionTraza WHERE traza_id = Traza.id AND borrar = 1)
+WHERE (Traza.usuario_id IS NULL OR Traza.usuario_id = :usuario)
+AND NOT EXISTS (SELECT 1 FROM SincronizacionTraza WHERE traza_id = Traza.id AND borrar = 1)
 ORDER BY PuntoTraza.traza_id, PuntoTraza.orden;
 
 eliminarTraza:
