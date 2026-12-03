@@ -221,6 +221,7 @@ fun App(
                 Pantalla.Ajustes -> PantallaAjustes(
                     tema = tema,
                     sesion = sesion,
+                    hayRutasSinSubir = rutasVisibles.any { it.pendiente && !it.borradoPendiente },
                     onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
                     onCerrarSesion = auth::cerrarSesion,
                     onCambiarTema = { nuevo ->

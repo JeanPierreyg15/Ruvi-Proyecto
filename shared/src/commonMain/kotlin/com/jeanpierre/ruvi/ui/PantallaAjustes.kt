@@ -16,6 +16,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
@@ -44,6 +46,7 @@ import kotlinx.coroutines.launch
 fun PantallaAjustes(
     tema: Tema,
     sesion: EstadoSesion,
+    hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
     onCambiarTema: (Tema) -> Unit,
@@ -56,7 +59,7 @@ fun PantallaAjustes(
                 .padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            SeccionCuenta(sesion, onIniciarSesion, onCerrarSesion)
+            SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion)
             SeccionAjustes("Apariencia") {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {
@@ -95,12 +98,28 @@ fun PantallaAjustes(
 @Composable
 private fun SeccionCuenta(
     sesion: EstadoSesion,
+    hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth
 ) {
     val alcance = rememberCoroutineScope()
     var cerrando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmarCierre by remember(sesion) { mutableStateOf(false) }
+    fun cerrar() {
+        if (cerrando) return
+        confirmarCierre = false
+        cerrando = true
+        error = null
+        alcance.launch {
+            try {
+                val resultado = onCerrarSesion()
+                error = (resultado as? ResultadoAuth.Error)?.mensaje
+            } finally {
+                cerrando = false
+            }
+        }
+    }
     SeccionAjustes("Cuenta") {
         when (sesion) {
             EstadoSesion.Cargando -> Text("Comprobando la sesión…")
@@ -118,18 +137,7 @@ private fun SeccionCuenta(
             val etiqueta = if (cerrando) "Cerrando sesión…" else "Cerrar sesión"
             Button(
                 onClick = {
-                    if (!cerrando) {
-                        cerrando = true
-                        error = null
-                        alcance.launch {
-                            try {
-                                val resultado = onCerrarSesion()
-                                error = (resultado as? ResultadoAuth.Error)?.mensaje
-                            } finally {
-                                cerrando = false
-                            }
-                        }
-                    }
+                    if (hayRutasSinSubir) confirmarCierre = true else cerrar()
                 },
                 enabled = !cerrando,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(etiqueta)
@@ -141,6 +149,21 @@ private fun SeccionCuenta(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
+    }
+    if (confirmarCierre) {
+        AlertDialog(
+            onDismissRequest = { confirmarCierre = false },
+            title = { Text("¿Cerrar sesión?") },
+            text = { Text("Tus rutas sin subir quedarán guardadas en este teléfono hasta que vuelvas a iniciar sesión con esta cuenta.") },
+            dismissButton = {
+                TextButton(onClick = { confirmarCierre = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancelar")
+                }
+            },
+            confirmButton = {
+                Button(onClick = ::cerrar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar sesión") }
+            }
+        )
     }
 }
 
