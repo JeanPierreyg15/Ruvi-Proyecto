@@ -16,4 +16,5 @@ interface SincronizacionRepository {
     fun solicitarBorrado(id: String, usuario: String?): Boolean
     fun descartarSubida(id: String, usuario: String): Boolean
     suspend fun descargarMapa(zonas: List<ZonaMapa>, cuenta: String?, forzar: Boolean = false): ResultadoDescargaMapa
+    suspend fun descargarLinea(linea: Linea): ResultadoDescargaMapa
 }

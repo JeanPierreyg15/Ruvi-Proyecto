@@ -1,0 +1,30 @@
+ALTER TABLE Voto RENAME TO VotoAnterior;
+CREATE TABLE Voto (
+    id TEXT NOT NULL PRIMARY KEY,
+    linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
+    usuario_id TEXT NOT NULL,
+    vigente INTEGER NOT NULL CHECK (vigente IN (0, 1)),
+    creado_en INTEGER NOT NULL,
+    estado_sync TEXT NOT NULL CHECK (estado_sync IN ('pendiente', 'subiendo', 'subido', 'error')),
+    revision INTEGER NOT NULL DEFAULT 0,
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    ultimo_error TEXT,
+    permanente INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (usuario_id, linea_id)
+);
+INSERT INTO Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync)
+SELECT id, linea_id, usuario_id, vigente, creado_en,
+    CASE estado_sync WHEN 'sincronizado' THEN 'subido' ELSE 'pendiente' END FROM VotoAnterior;
+DROP TABLE VotoAnterior;
+
+CREATE TABLE VigenciaCache (
+    linea_id TEXT NOT NULL PRIMARY KEY REFERENCES Linea(id) ON DELETE CASCADE,
+    estado TEXT NOT NULL,
+    cantidad INTEGER NOT NULL,
+    ultimo_ms INTEGER,
+    vence_ms INTEGER,
+    consultado_ms INTEGER NOT NULL
+);
+
+ALTER TABLE TrazaRemota ADD COLUMN sentido TEXT;

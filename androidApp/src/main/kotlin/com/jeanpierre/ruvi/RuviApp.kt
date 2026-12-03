@@ -8,6 +8,7 @@ import com.jeanpierre.ruvi.data.DriverFactory
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.RepositoriosSupabase
 import com.jeanpierre.ruvi.data.iniciarSincronizacionFotos
+import com.jeanpierre.ruvi.data.iniciarSincronizacionVotos
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.SincronizadorRutas
@@ -31,7 +32,8 @@ class RuviApp : Application() {
         url = BuildConfig.SUPABASE_URL,
         claveAnon = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     )
-    private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db) }
+    private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db, BuildConfig.DEBUG) }
+    val votos get() = supabase.votos
     val authRepository get() = supabase.auth
     val sincronizacion get() = supabase.sincronizacion
     val fotos by lazy {
@@ -44,6 +46,7 @@ class RuviApp : Application() {
                 .shareIn(alcance, SharingStarted.WhileSubscribed(), replay = 1)
         }
         iniciarSincronizacionFotos(supabase.fotos, authRepository, red, alcance)
+        iniciarSincronizacionVotos(votos, authRepository, red, alcance)
         SincronizadorRutas(sincronizacion, authRepository, red, alcance)
     }
 

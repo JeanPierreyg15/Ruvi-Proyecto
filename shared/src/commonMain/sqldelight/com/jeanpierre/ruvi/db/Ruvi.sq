@@ -46,7 +46,8 @@ CREATE TABLE TrazaRemota (
     linea_id TEXT NOT NULL REFERENCES Linea(id) ON DELETE RESTRICT,
     distancia_m REAL NOT NULL,
     coordenadas TEXT NOT NULL,
-    propia_de TEXT
+    propia_de TEXT,
+    sentido TEXT
 );
 
 CREATE TABLE ZonaDescargada (
@@ -98,8 +99,22 @@ CREATE TABLE Voto (
     usuario_id TEXT NOT NULL,
     vigente INTEGER NOT NULL CHECK (vigente IN (0, 1)),
     creado_en INTEGER NOT NULL,
-    estado_sync TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado_sync IN ('pendiente', 'sincronizado')),
+    estado_sync TEXT NOT NULL CHECK (estado_sync IN ('pendiente', 'subiendo', 'subido', 'error')),
+    revision INTEGER NOT NULL DEFAULT 0,
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    ultimo_error TEXT,
+    permanente INTEGER NOT NULL DEFAULT 0,
     UNIQUE (usuario_id, linea_id)
+);
+
+CREATE TABLE VigenciaCache (
+    linea_id TEXT NOT NULL PRIMARY KEY REFERENCES Linea(id) ON DELETE CASCADE,
+    estado TEXT NOT NULL,
+    cantidad INTEGER NOT NULL,
+    ultimo_ms INTEGER,
+    vence_ms INTEGER,
+    consultado_ms INTEGER NOT NULL
 );
 
 -- Preferencias simples de la app (por ejemplo el tema).
@@ -231,6 +246,9 @@ SET linea_id = :linea, distancia_m = :distancia, coordenadas = :coordenadas,
     propia_de = coalesce(:propia, propia_de)
 WHERE id = :id;
 
+guardarSentidoRemoto:
+UPDATE TrazaRemota SET sentido = :sentido WHERE id = :id;
+
 listarRemotas:
 SELECT TrazaRemota.*, Linea.nombre, Linea.tipo, Linea.tarifa
 FROM TrazaRemota JOIN Linea ON Linea.id = TrazaRemota.linea_id
@@ -319,13 +337,59 @@ SET estado_sync = 'pendiente', intentos = 0, ultimo_error = NULL, proximo_intent
 WHERE traza_id = :id AND usuario_id = :usuario AND estado_sync = 'error' AND error_permanente = 0;
 
 votoDeUsuarioEnLinea:
-SELECT id FROM Voto WHERE usuario_id = ? AND linea_id = ?;
+SELECT * FROM Voto WHERE usuario_id = :usuario AND linea_id = :linea;
 
 insertarVoto:
-INSERT INTO Voto(id, linea_id, usuario_id, vigente, creado_en) VALUES (?, ?, ?, ?, ?);
+INSERT INTO Voto(id, linea_id, usuario_id, vigente, creado_en, estado_sync) VALUES (?, ?, ?, ?, ?, ?);
 
 actualizarVoto:
-UPDATE Voto SET vigente = ?, estado_sync = 'pendiente' WHERE id = ? AND vigente != ?;
+UPDATE Voto SET vigente = :valor, creado_en = :fecha, estado_sync = 'pendiente',
+    revision = revision + 1, intentos = 0, proximo_ms = 0, ultimo_error = NULL, permanente = 0
+WHERE id = :id AND vigente != :valor;
+
+proximoVoto:
+SELECT Voto.id, Voto.proximo_ms FROM Voto JOIN Linea ON Linea.id = Voto.linea_id
+WHERE Voto.usuario_id = :usuario AND Linea.publicada = 1
+  AND Voto.estado_sync IN ('pendiente', 'error') AND Voto.permanente = 0 AND Voto.intentos < :maximo
+ORDER BY Voto.proximo_ms, Voto.creado_en, Voto.id LIMIT 1;
+
+votoPorId:
+SELECT * FROM Voto WHERE id = :id AND usuario_id = :usuario;
+
+tomarVoto:
+UPDATE Voto SET estado_sync = 'subiendo', intentos = intentos + 1 WHERE id = ?;
+
+confirmarVoto:
+UPDATE Voto SET estado_sync = 'subido', creado_en = :fecha, ultimo_error = NULL, proximo_ms = 0
+WHERE id = :id AND revision = :revision AND estado_sync = 'subiendo';
+
+actualizarVotoConfirmado:
+UPDATE Voto SET vigente = :valor, creado_en = :fecha
+WHERE id = :id AND estado_sync = 'subido' AND creado_en <= :fecha;
+
+fallarVoto:
+UPDATE Voto SET estado_sync = 'error', ultimo_error = :mensaje, proximo_ms = :proximo, permanente = :permanente
+WHERE id = :id AND revision = :revision AND estado_sync = 'subiendo';
+
+recuperarVotos:
+UPDATE Voto SET estado_sync = 'error', ultimo_error = 'Se interrumpió la sincronización.'
+WHERE estado_sync = 'subiendo';
+
+reintentarVoto:
+UPDATE Voto SET estado_sync = 'pendiente', intentos = 0, proximo_ms = 0, ultimo_error = NULL
+WHERE usuario_id = :usuario AND linea_id = :linea AND estado_sync = 'error' AND permanente = 0;
+
+guardarVigencia:
+INSERT OR IGNORE INTO VigenciaCache(linea_id, estado, cantidad, ultimo_ms, vence_ms, consultado_ms)
+VALUES (?, ?, ?, ?, ?, ?);
+
+actualizarVigencia:
+UPDATE VigenciaCache SET estado = :estado, cantidad = :cantidad, ultimo_ms = :ultimo,
+    vence_ms = :vence, consultado_ms = :consultado
+WHERE linea_id = :linea AND consultado_ms <= :consultado;
+
+listarVigencias:
+SELECT * FROM VigenciaCache;
 
 leerPreferencia:
 SELECT valor FROM Preferencia WHERE clave = ?;

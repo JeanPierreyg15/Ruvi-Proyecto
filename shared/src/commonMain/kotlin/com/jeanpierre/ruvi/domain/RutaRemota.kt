@@ -5,7 +5,8 @@ data class RutaRemota(
     val linea: Linea,
     val distanciaM: Double,
     val puntos: List<PuntoGps>,
-    val propiaDe: String?
+    val propiaDe: String?,
+    val sentido: Sentido? = null
 )
 
 sealed interface ResultadoDescargaMapa {

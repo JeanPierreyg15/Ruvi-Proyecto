@@ -53,7 +53,7 @@ abstract class ColaFotosTest {
             driver.execute(null, "DROP TABLE FotoLocal", 0)
             driver.execute(null, "ALTER TABLE Linea DROP COLUMN publicada", 0)
 
-            RuviDatabase.Schema.migrate(driver, 4, RuviDatabase.Schema.version)
+            RuviDatabase.Schema.migrate(driver, 4, 5)
             assertEquals(1L, q.lineaPorId("linea").executeAsOne().publicada)
             assertEquals(0L, q.lineaPorId("privada").executeAsOne().publicada)
             assertEquals("A", RutaRepository(db).listar().single().usuarioId)

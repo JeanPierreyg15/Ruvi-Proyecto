@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -17,22 +18,34 @@ import kotlin.time.Clock
 fun iniciarSincronizacionFotos(
     fotos: FotosRepository, auth: AuthRepository, red: Conectividad, alcance: CoroutineScope,
     reloj: Clock = Clock.System
+) = iniciarColaConSesion(auth, red, alcance, reloj, fotos::recuperar, fotos::observarCola,
+    { fotos.siguiente(it)?.proximo_ms }, fotos::procesar)
+
+fun iniciarSincronizacionVotos(
+    votos: VotoRepository, auth: AuthRepository, red: Conectividad, alcance: CoroutineScope,
+    reloj: Clock = Clock.System
+) = iniciarColaConSesion(auth, red, alcance, reloj, votos::recuperar, votos::observarCola,
+    { votos.siguiente(it)?.proximo_ms }, votos::procesar)
+
+private fun iniciarColaConSesion(
+    auth: AuthRepository, red: Conectividad, alcance: CoroutineScope, reloj: Clock,
+    recuperar: () -> Unit, observar: (String) -> Flow<Unit>, proximo: (String) -> Long?,
+    procesar: suspend (String) -> Unit
 ) = alcance.launch {
-    fotos.recuperar()
+    recuperar()
     combine(auth.sesion, red.conectada) { sesion, conectada ->
         (sesion as? EstadoSesion.Autenticada)?.usuarioId?.takeIf { conectada }
     }.distinctUntilChanged().collectLatest { cuenta ->
         if (cuenta == null) return@collectLatest
         coroutineScope {
             val avisos = Channel<Unit>(Channel.CONFLATED)
-            launch { fotos.observarCola(cuenta).collect { avisos.trySend(Unit) } }
+            launch { observar(cuenta).collect { avisos.trySend(Unit) } }
             while (isActive) {
-                val siguiente = fotos.siguiente(cuenta)
-                val espera = siguiente?.let { it.proximo_ms - reloj.now().toEpochMilliseconds() }
+                val espera = proximo(cuenta)?.let { it - reloj.now().toEpochMilliseconds() }
                 when {
                     espera == null -> avisos.receive()
                     espera > 0 -> withTimeoutOrNull(espera) { avisos.receive() }
-                    else -> fotos.procesar(cuenta)
+                    else -> procesar(cuenta)
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.jeanpierre.ruvi.data
 
 import com.jeanpierre.ruvi.db.RuviDatabase
+import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
 import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.ZonaMapa
@@ -21,14 +22,15 @@ private const val VIGENCIA_ZONA_MS = 15 * 60 * 1000L
 internal class DescargaMapa(
     private val db: RuviDatabase,
     private val fuente: FuenteDescargaMapa?,
-    private val reloj: Clock
+    private val reloj: Clock,
+    private val depuracion: Boolean
 ) {
     private val q = db.ruviQueries
     private val bloqueo = Mutex()
 
     suspend fun descargar(zonas: List<ZonaMapa>, cuenta: String?, forzar: Boolean): ResultadoDescargaMapa = bloqueo.withLock {
         if (fuente == null) return@withLock ResultadoDescargaMapa.NoConfigurada
-        try {
+        ejecutar {
             // Separa la frescura de cada sesión: la geometría es pública, «Tuya» depende de la cuenta.
             val claveCuenta = cuenta.orEmpty()
             val ahora = reloj.now().toEpochMilliseconds()
@@ -36,34 +38,72 @@ internal class DescargaMapa(
                 val fecha = q.fechaDescargaZona(zona.clave, claveCuenta).executeAsOneOrNull()
                 forzar || fecha == null || ahora - fecha !in 0 until VIGENCIA_ZONA_MS
             }
-            if (porDescargar.isEmpty()) return@withLock ResultadoDescargaMapa.Exito
+            if (porDescargar.isEmpty()) return@ejecutar
 
             val trazas = porDescargar.flatMap { zona ->
                 reunirPaginas("", { pagina, limite ->
                     fuente.trazas(zona, cuenta, pagina.ifEmpty { null }, limite)
                 }, RutaRemota::id)
             }
-            val desde = q.leerPreferencia(CURSOR_BORRADOS).executeAsOneOrNull()?.toLong() ?: 0L
-            val borrados = reunirPaginas(desde, fuente::borrados, TrazaBorrada::orden)
+            val vigencias = fuente.vigencias(trazas.map { it.linea.id })
+            val borrados = descargarBorrados(fuente)
             currentCoroutineContext().ensureActive()
             db.transaction {
-                trazas.forEach { ruta ->
-                    val (id, nombre, tipo, tarifa) = ruta.linea
-                    q.insertarLineaDescargada(id, nombre, tipo, tarifa)
-                    q.actualizarLineaDescargada(nombre, tipo, tarifa, id)
-                    val coordenadas = codificarCoordenadas(ruta.puntos).toString()
-                    q.insertarTrazaRemota(ruta.id, id, ruta.distanciaM, coordenadas, ruta.propiaDe)
-                    q.actualizarTrazaRemota(id, ruta.distanciaM, coordenadas, ruta.propiaDe, ruta.id)
-                }
-                // El feed se consulta después de las páginas para excluir trazas borradas durante la descarga.
-                borrados.forEach {
-                    q.eliminarTrazaRemota(it.id)
-                    q.eliminarLocalPublicado(it.id)
-                }
-                borrados.lastOrNull()?.let { q.guardarPreferencia(CURSOR_BORRADOS, it.orden.toString()) }
+                trazas.forEach { guardarTraza(it, guardarSentido = false) }
+                q.guardarVigencias(vigencias, ahora)
+                aplicarBorrados(borrados)
                 val descargadaEn = reloj.now().toEpochMilliseconds()
                 porDescargar.forEach { q.marcarZonaDescargada(it.clave, claveCuenta, descargadaEn) }
             }
+        }
+    }
+
+    suspend fun descargarLinea(linea: Linea): ResultadoDescargaMapa = bloqueo.withLock {
+        if (fuente == null) return@withLock ResultadoDescargaMapa.NoConfigurada
+        ejecutar {
+            val consulta = reloj.now().toEpochMilliseconds()
+            val trazas = reunirPaginas("", { pagina, limite ->
+                fuente.trazasDeLinea(linea, pagina.ifEmpty { null }, limite)
+            }, RutaRemota::id)
+            val vigencias = fuente.vigencias(listOf(linea.id))
+            val borrados = descargarBorrados(fuente)
+            currentCoroutineContext().ensureActive()
+            db.transaction {
+                trazas.forEach { guardarTraza(it, guardarSentido = true) }
+                q.guardarVigencias(vigencias, consulta)
+                aplicarBorrados(borrados)
+            }
+        }
+    }
+
+    private fun guardarTraza(ruta: RutaRemota, guardarSentido: Boolean) {
+        val (id, nombre, tipo, tarifa) = ruta.linea
+        q.insertarLineaDescargada(id, nombre, tipo, tarifa)
+        if (!guardarSentido) q.actualizarLineaDescargada(nombre, tipo, tarifa, id)
+        val coordenadas = codificarCoordenadas(ruta.puntos).toString()
+        q.insertarTrazaRemota(ruta.id, id, ruta.distanciaM, coordenadas, ruta.propiaDe)
+        q.actualizarTrazaRemota(id, ruta.distanciaM, coordenadas, ruta.propiaDe, ruta.id)
+        if (guardarSentido) q.guardarSentidoRemoto(ruta.sentido?.clave, ruta.id)
+    }
+
+    private suspend fun descargarBorrados(fuente: FuenteDescargaMapa): List<TrazaBorrada> {
+        val desde = q.leerPreferencia(CURSOR_BORRADOS).executeAsOneOrNull()?.toLong() ?: 0L
+        return reunirPaginas(desde, fuente::borrados, TrazaBorrada::orden)
+    }
+
+    private fun aplicarBorrados(borrados: List<TrazaBorrada>) {
+        // El feed se consulta después de las páginas para excluir trazas borradas durante la descarga.
+        borrados.forEach {
+            q.registrarBorradoTrazaLocal(it.id)
+            q.eliminarTrazaRemota(it.id)
+            q.eliminarLocalPublicado(it.id)
+        }
+        borrados.lastOrNull()?.let { q.guardarPreferencia(CURSOR_BORRADOS, it.orden.toString()) }
+    }
+
+    private suspend fun ejecutar(operacion: suspend () -> Unit): ResultadoDescargaMapa =
+        try {
+            operacion()
             ResultadoDescargaMapa.Exito
         } catch (cancelacion: CancellationException) {
             throw cancelacion
@@ -79,9 +119,9 @@ internal class DescargaMapa(
                 }
                 else -> "No se pudo descargar el mapa."
             }
-            ResultadoDescargaMapa.Error(mensaje)
+            val detalle = if (depuracion && error is PostgrestRestException) " (${error.code}: ${error.message})" else ""
+            ResultadoDescargaMapa.Error(mensaje + detalle)
         }
-    }
 
     private suspend fun <Cursor : Comparable<Cursor>, Fila> reunirPaginas(
         desde: Cursor,

@@ -23,12 +23,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabase) {
+class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabase, depuracion: Boolean = false) {
     private val cliente = crearClienteSupabase(configuracion)
     val auth: AuthRepository = cliente?.let { AuthRepositorySupabase(it.auth) } ?: AuthNoConfigurada
     val fotos = FotosRepository(db, cliente?.let(::FuenteFotosSupabase))
+    val votos = VotoRepository(db, cliente?.postgrest?.let(::FuenteVotosSupabase), depuracion)
     val sincronizacion: SincronizacionRepository = SincronizacionRepositorySupabase(
-        db, fuenteMapa = cliente?.postgrest?.let(::FuenteDescargaSupabase)
+        db, fuenteMapa = cliente?.postgrest?.let(::FuenteDescargaSupabase), depuracion = depuracion
     ) { funcion, datos ->
         checkNotNull(cliente).postgrest.rpc(funcion, datos)
     }

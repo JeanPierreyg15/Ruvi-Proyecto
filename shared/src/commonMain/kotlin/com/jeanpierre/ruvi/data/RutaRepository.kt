@@ -105,7 +105,7 @@ class RutaRepository(private val db: RuviDatabase) {
         db.ruviQueries.listarRemotas().executeAsList().map {
             RutaRemota(
                 it.id, Linea(it.linea_id, it.nombre, it.tipo, it.tarifa), it.distancia_m,
-                leerCoordenadas(Json.parseToJsonElement(it.coordenadas).jsonArray), it.propia_de
+                leerCoordenadas(Json.parseToJsonElement(it.coordenadas).jsonArray), it.propia_de, Sentido.desde(it.sentido)
             )
         }
 
