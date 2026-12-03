@@ -12,6 +12,7 @@ import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
 import com.jeanpierre.ruvi.domain.SincronizadorRutas
 import com.jeanpierre.ruvi.ui.Navegador
+import com.jeanpierre.ruvi.ui.ServiciosFotos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,14 +34,16 @@ class RuviApp : Application() {
     private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db) }
     val authRepository get() = supabase.auth
     val sincronizacion get() = supabase.sincronizacion
-    val fotos get() = supabase.fotos
+    val fotos by lazy {
+        ServiciosFotos(supabase.fotos, CapturaFotoAndroid(), ProcesadorFotoAndroid(this), ImagenesFotoAndroid(this))
+    }
     val sincronizador by lazy {
         val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val red = object : Conectividad {
             override val conectada = ConectividadAndroid(this@RuviApp).conectada
                 .shareIn(alcance, SharingStarted.WhileSubscribed(), replay = 1)
         }
-        iniciarSincronizacionFotos(fotos, authRepository, red, alcance)
+        iniciarSincronizacionFotos(supabase.fotos, authRepository, red, alcance)
         SincronizadorRutas(sincronizacion, authRepository, red, alcance)
     }
 

@@ -51,6 +51,7 @@ fun DetalleRuta(
     puedeSubir: Boolean,
     onSolicitarAccion: (MotivoAcceso) -> Unit,
     onVolver: () -> Unit,
+    onVerLinea: () -> Unit,
     onEliminar: () -> Unit
 ) {
     val (linea, traza) = ruta
@@ -68,6 +69,7 @@ fun DetalleRuta(
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
             Text(nombre, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver fotos de la línea") }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
                 verticalArrangement = Arrangement.spacedBy(Espacio.minimo)

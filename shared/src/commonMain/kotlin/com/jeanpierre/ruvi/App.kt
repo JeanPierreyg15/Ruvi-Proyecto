@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.AjustesRepository
+import com.jeanpierre.ruvi.data.CupoFotosAgotado
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.hayPendientesDeOtraCuenta
 import com.jeanpierre.ruvi.data.visiblesPara
@@ -27,7 +30,9 @@ import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.AjustarContrasteBarras
 import com.jeanpierre.ruvi.ui.BienvenidaGrabacion
 import com.jeanpierre.ruvi.ui.DetalleRuta
+import com.jeanpierre.ruvi.ui.DetalleLinea
 import com.jeanpierre.ruvi.ui.FormularioRuta
+import com.jeanpierre.ruvi.ui.GaleriaFotos
 import com.jeanpierre.ruvi.ui.MarcoNavegacion
 import com.jeanpierre.ruvi.ui.MotivoAcceso
 import com.jeanpierre.ruvi.ui.Navegador
@@ -37,6 +42,7 @@ import com.jeanpierre.ruvi.ui.PantallaAjustes
 import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
+import com.jeanpierre.ruvi.ui.ServiciosFotos
 import com.jeanpierre.ruvi.ui.descripcionAccion
 import com.jeanpierre.ruvi.ui.requiereAvisoDePermisos
 import com.jeanpierre.ruvi.ui.sinConexion
@@ -51,6 +57,7 @@ fun App(
     ajustes: AjustesRepository,
     auth: AuthRepository,
     sincronizacion: SincronizacionRepository,
+    fotos: ServiciosFotos,
     onRevisarSincronizacion: () -> Unit,
     navegador: Navegador,
     onIniciar: () -> Unit,
@@ -115,6 +122,11 @@ fun App(
 
         val pendiente = grabador.pendiente
         if (pendiente != null) {
+            val cargandoCuenta = sesion == EstadoSesion.Cargando
+            val adjuntas = remember(pendiente.id, cuentaLocal, cargandoCuenta) {
+                if (cargandoCuenta) mutableStateListOf() else fotos.adjuntasDe(pendiente.id, cuentaLocal)
+            }
+            var errorGuardado by remember(pendiente.id, cuentaLocal) { mutableStateOf<String?>(null) }
             val lineas = remember(pendiente.id, rutasVisibles, remotas, cuentaLocal) { repositorio.catalogoPara(cuentaLocal) }
             val coincidencia = remember(pendiente.id, rutasVisibles, remotas, cuentaLocal) {
                 sugerirLinea(pendiente.puntos, repositorio.trazasParaSugerencia(cuentaLocal))
@@ -130,12 +142,25 @@ fun App(
                 coincidencia = coincidencia,
                 nombreSugerido = nombreSugerido,
                 oscuro = oscuro,
-                onGuardar = { destino, sentido ->
-                    repositorio.guardar(pendiente, destino, sentido, cuentaLocal)
-                    onRevisarSincronizacion()
-                    grabador.pendiente = null
+                adjuntas = adjuntas,
+                fotosLinea = { linea, onProcesando ->
+                    key(cuentaLocal) { GaleriaFotos(fotos, linea, cuentaLocal, desconectado, adjuntas, onProcesando) }
                 },
-                onDescartar = { grabador.descartar() }
+                errorGuardado = errorGuardado,
+                onGuardar = { destino, sentido ->
+                    try {
+                        repositorio.guardar(pendiente, destino, sentido, cuentaLocal, adjuntas.toList())
+                        fotos.limpiarAdjuntas()
+                        onRevisarSincronizacion()
+                        grabador.pendiente = null
+                    } catch (error: CupoFotosAgotado) {
+                        errorGuardado = error.message
+                    }
+                },
+                onDescartar = {
+                    fotos.limpiarAdjuntas()
+                    grabador.descartar()
+                }
             )
         }
 
@@ -154,6 +179,7 @@ fun App(
                         sesionCargando = sesion == EstadoSesion.Cargando,
                         cargarPuntos = { id -> repositorio.puntos(id) },
                         onRutaClick = { id -> navegador.ir(Pantalla.Detalle(id)) },
+                        onVerLinea = { id -> navegador.ir(Pantalla.DetalleLinea(id)) },
                         onGrabar = { navegador.ir(Pantalla.Grabar) }
                     )
                 }
@@ -211,6 +237,7 @@ fun App(
                                 (resumen.usuarioId == null || resumen.usuarioId == cuentaLocal),
                             onSolicitarAccion = ::solicitarAccion,
                             onVolver = { navegador.atras() },
+                            onVerLinea = { navegador.ir(Pantalla.DetalleLinea(resumen.linea.id)) },
                             onEliminar = {
                                 if (sincronizacion.solicitarBorrado(resumen.traza.id, cuentaLocal)) {
                                     onRevisarSincronizacion()
@@ -221,6 +248,11 @@ fun App(
                             }
                         )
                     }
+                }
+                is Pantalla.DetalleLinea -> {
+                    val linea = remember(pantalla.id) { repositorio.buscarLinea(pantalla.id) }
+                    if (linea == null) LaunchedEffect(pantalla.id) { navegador.atras() }
+                    else key(cuentaLocal) { DetalleLinea(linea, cuentaLocal, desconectado, fotos) { navegador.atras() } }
                 }
                 Pantalla.Ajustes -> PantallaAjustes(
                     tema = tema,

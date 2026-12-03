@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 ajustes = app.ajustes,
                 auth = app.authRepository,
                 sincronizacion = app.sincronizacion,
+                fotos = app.fotos,
                 onRevisarSincronizacion = app.sincronizador::solicitarRevision,
                 navegador = app.navegador,
                 onIniciar = { launcher.launch(permisosNecesarios()) },

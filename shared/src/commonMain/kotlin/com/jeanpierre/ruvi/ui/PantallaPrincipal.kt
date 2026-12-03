@@ -73,6 +73,7 @@ fun PantallaPrincipal(
     sesionCargando: Boolean,
     cargarPuntos: (String) -> List<PuntoGps>,
     onRutaClick: (String) -> Unit,
+    onVerLinea: (String) -> Unit,
     onGrabar: () -> Unit
 ) {
     var filtros by remember { mutableStateOf(TipoTransporte.entries.toSet()) }
@@ -236,6 +237,10 @@ fun PantallaPrincipal(
             ruta = ruta,
             oscuro = oscuro,
             onCerrar = { rutaSeleccionada = null },
+            onVerLinea = {
+                rutaSeleccionada = null
+                onVerLinea(ruta.linea.id)
+            },
             onDetalle = {
                 rutaSeleccionada = null
                 onRutaClick(ruta.id)
@@ -308,6 +313,7 @@ private fun ResumenRutaEnMapa(
     ruta: RutaMapa,
     oscuro: Boolean,
     onCerrar: () -> Unit,
+    onVerLinea: () -> Unit,
     onDetalle: () -> Unit
 ) {
     ModalBottomSheet(
@@ -338,6 +344,7 @@ private fun ResumenRutaEnMapa(
                 "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
+            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver fotos de la línea") }
             if (ruta.propia && ruta.local) {
                 Button(
                     onClick = onDetalle,

@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +70,9 @@ fun FormularioRuta(
     coincidencia: TrazaCandidata?,
     nombreSugerido: String,
     oscuro: Boolean,
+    adjuntas: SnapshotStateList<ByteArray>,
+    fotosLinea: @Composable (String?, (Boolean) -> Unit) -> Unit,
+    errorGuardado: String?,
     onGuardar: (DestinoTraza, Sentido?) -> Unit,
     onDescartar: () -> Unit
 ) {
@@ -81,6 +85,7 @@ fun FormularioRuta(
     var tarifaRapida by rememberSaveable(ruta.id) { mutableStateOf<Double?>(0.0) }
     var otraTarifa by rememberSaveable(ruta.id) { mutableStateOf("") }
     var confirmarDescarte by rememberSaveable(ruta.id) { mutableStateOf(false) }
+    var procesandoFoto by remember(ruta.id) { mutableStateOf(false) }
     val tarifa = tarifaRapida ?: otraTarifa.trim().replace(',', '.').toDoubleOrNull()
         ?.takeIf { it.isFinite() && it >= 0.0 }
     val tipoContradictorio = TiposEnNombre.findAll(nombre).any {
@@ -209,9 +214,11 @@ fun FormularioRuta(
                 }
             }
             SelectorSentido(sentido) { sentido = it }
+            fotosLinea(lineaElegidaId.takeIf { usaExistente }) { procesandoFoto = it }
+            errorGuardado?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 onClick = { destino?.let { onGuardar(it, sentido) } },
-                enabled = destino != null,
+                enabled = destino != null && !procesandoFoto,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).descripcionAccion("Guardar ruta")
             ) { Text("Guardar ruta") }
             TextButton(
@@ -224,7 +231,10 @@ fun FormularioRuta(
             AlertDialog(
                 onDismissRequest = { confirmarDescarte = false },
                 title = { Text("¿Descartar la grabación?") },
-                text = { Text("El recorrido grabado se borrará.") },
+                text = {
+                    Text(if (adjuntas.isEmpty()) "El recorrido grabado se borrará."
+                    else "Se borrarán el recorrido grabado y las fotos por adjuntar.")
+                },
                 dismissButton = {
                     TextButton(
                         onClick = { confirmarDescarte = false },

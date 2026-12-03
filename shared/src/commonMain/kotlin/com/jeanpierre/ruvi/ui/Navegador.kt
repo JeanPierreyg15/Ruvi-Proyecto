@@ -11,6 +11,7 @@ sealed interface Pantalla {
     data object MisAportes : Pestana
     data object Ajustes : Pestana
     data class Detalle(val id: String) : Pantalla
+    data class DetalleLinea(val id: String) : Pantalla
     data class Acceso(val motivo: MotivoAcceso) : Pantalla
 }
 

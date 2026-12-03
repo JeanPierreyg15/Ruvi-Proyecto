@@ -18,6 +18,7 @@ import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 const val MAXIMO_FOTOS_POR_LINEA = 3
+internal class CupoFotosAgotado : IllegalStateException("Esta línea admite hasta tres fotos por cuenta.")
 
 data class FotoLinea(
     val id: String, val usuarioId: String, val estado: String,

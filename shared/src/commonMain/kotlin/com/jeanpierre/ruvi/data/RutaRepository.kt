@@ -71,9 +71,7 @@ class RutaRepository(private val db: RuviDatabase) {
             q.insertarTraza(ruta.id, lineaId, distancia, duracion, grabadaEn, sentido?.clave, usuarioId)
             if (usuarioId != null) q.iniciarSincronizacion(ruta.id, usuarioId)
             if (fotos.isNotEmpty()) {
-                require(q.agregarFotos(lineaId, requireNotNull(usuarioId), fotos)) {
-                    "Esta línea admite hasta tres fotos por cuenta."
-                }
+                if (!q.agregarFotos(lineaId, requireNotNull(usuarioId), fotos)) throw CupoFotosAgotado()
             }
             puntos.forEachIndexed { indice, punto ->
                 q.insertarPunto(
@@ -116,6 +114,9 @@ class RutaRepository(private val db: RuviDatabase) {
 
     fun listarLineas(): List<Linea> =
         db.ruviQueries.listarLineas().executeAsList().map { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
+
+    fun buscarLinea(id: String): Linea? =
+        db.ruviQueries.lineaPorId(id).executeAsOneOrNull()?.let { Linea(it.id, it.nombre, it.tipo, it.tarifa) }
 
     fun trazasParaSugerencia(cuenta: String? = null): List<TrazaCandidata> {
         val locales = db.ruviQueries.trazasParaSugerencia(cuenta).executeAsList().groupBy { it.traza_id }
