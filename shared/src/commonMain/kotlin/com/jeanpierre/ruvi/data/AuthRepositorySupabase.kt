@@ -28,6 +28,7 @@ class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabas
     val auth: AuthRepository = cliente?.let { AuthRepositorySupabase(it.auth) } ?: AuthNoConfigurada
     val fotos = FotosRepository(db, cliente?.let(::FuenteFotosSupabase))
     val votos = VotoRepository(db, cliente?.postgrest?.let(::FuenteVotosSupabase), depuracion)
+    val moderacion = ModeracionRepository(db, cliente?.postgrest?.let(::FuenteModeracionSupabase), depuracion)
     val sincronizacion: SincronizacionRepository = SincronizacionRepositorySupabase(
         db, fuenteMapa = cliente?.postgrest?.let(::FuenteDescargaSupabase), depuracion = depuracion
     ) { funcion, datos ->

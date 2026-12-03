@@ -62,13 +62,19 @@ internal class DescargaMapa(
         if (fuente == null) return@withLock ResultadoDescargaMapa.NoConfigurada
         ejecutar {
             val consulta = reloj.now().toEpochMilliseconds()
+            val principal = fuente.lineaActual(linea)
             val trazas = reunirPaginas("", { pagina, limite ->
-                fuente.trazasDeLinea(linea, pagina.ifEmpty { null }, limite)
+                fuente.trazasDeLinea(principal, pagina.ifEmpty { null }, limite)
             }, RutaRemota::id)
-            val vigencias = fuente.vigencias(listOf(linea.id))
+            val vigencias = fuente.vigencias(listOf(principal.id))
             val borrados = descargarBorrados(fuente)
             currentCoroutineContext().ensureActive()
             db.transaction {
+                if (principal.id != linea.id) {
+                    q.insertarLineaDescargada(principal.id, principal.nombre, principal.tipo, principal.tarifa)
+                    q.guardarRedireccionLinea(principal.id, linea.id)
+                    q.moverTrazasLocales(principal.id, linea.id)
+                }
                 trazas.forEach { guardarTraza(it, guardarSentido = true) }
                 q.guardarVigencias(vigencias, consulta)
                 aplicarBorrados(borrados)
@@ -83,6 +89,7 @@ internal class DescargaMapa(
         val coordenadas = codificarCoordenadas(ruta.puntos).toString()
         q.insertarTrazaRemota(ruta.id, id, ruta.distanciaM, coordenadas, ruta.propiaDe)
         q.actualizarTrazaRemota(id, ruta.distanciaM, coordenadas, ruta.propiaDe, ruta.id)
+        q.actualizarLineaLocalDescargada(id, ruta.id)
         if (guardarSentido) q.guardarSentidoRemoto(ruta.sentido?.clave, ruta.id)
     }
 

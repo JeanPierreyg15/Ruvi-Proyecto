@@ -3,7 +3,8 @@ CREATE TABLE Linea (
     nombre TEXT NOT NULL,
     tipo TEXT NOT NULL,
     tarifa REAL NOT NULL DEFAULT 0,
-    publicada INTEGER NOT NULL DEFAULT 0
+    publicada INTEGER NOT NULL DEFAULT 0,
+    fusionada_en TEXT
 );
 
 CREATE TABLE FotoLocal (
@@ -117,6 +118,25 @@ CREATE TABLE VigenciaCache (
     consultado_ms INTEGER NOT NULL
 );
 
+CREATE TABLE ModeracionPendiente (
+    id TEXT NOT NULL PRIMARY KEY,
+    usuario_id TEXT NOT NULL,
+    clave TEXT NOT NULL,
+    linea_id TEXT NOT NULL,
+    objetivo_id TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    motivo TEXT,
+    comentario TEXT,
+    creado_ms INTEGER NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    mensaje TEXT,
+    permanente INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(usuario_id, clave)
+);
+CREATE INDEX ModeracionPendiente_cola_idx ON ModeracionPendiente(usuario_id, estado, proximo_ms);
+
 -- Preferencias simples de la app (por ejemplo el tema).
 CREATE TABLE Preferencia (
     clave TEXT NOT NULL PRIMARY KEY,
@@ -152,10 +172,24 @@ listarLineas:
 
 catalogoPara:
 SELECT * FROM Linea
-WHERE EXISTS (SELECT 1 FROM Traza WHERE linea_id = Linea.id AND (usuario_id IS NULL OR usuario_id = :usuario))
+WHERE fusionada_en IS NULL AND (
+   EXISTS (SELECT 1 FROM Traza WHERE linea_id = Linea.id AND (usuario_id IS NULL OR usuario_id = :usuario))
    OR EXISTS (SELECT 1 FROM TrazaRemota WHERE linea_id = Linea.id)
    OR NOT EXISTS (SELECT 1 FROM Traza WHERE linea_id = Linea.id)
+)
 ORDER BY nombre COLLATE NOCASE, id;
+
+guardarRedireccionLinea:
+UPDATE Linea SET fusionada_en = :principal WHERE id = :origen OR fusionada_en = :origen;
+
+moverTrazasLocales:
+UPDATE Traza SET linea_id = :principal WHERE linea_id = :origen;
+
+actualizarLineaLocalDescargada:
+UPDATE Traza SET linea_id = :linea WHERE id = :id AND linea_id != :linea
+AND (estado_sync = 'sincronizado' OR EXISTS (
+    SELECT 1 FROM SincronizacionTraza WHERE traza_id = :id AND estado_sync = 'sincronizado'
+));
 
 lineaPorId:
 SELECT * FROM Linea WHERE id = ?;
@@ -390,6 +424,36 @@ WHERE linea_id = :linea AND consultado_ms <= :consultado;
 
 listarVigencias:
 SELECT * FROM VigenciaCache;
+
+insertarSolicitudModeracion:
+INSERT INTO ModeracionPendiente(id, usuario_id, clave, linea_id, objetivo_id, tipo, motivo, comentario, creado_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+solicitudPorClave:
+SELECT id FROM ModeracionPendiente WHERE usuario_id = :usuario AND clave = :clave;
+
+listarSolicitudes:
+SELECT * FROM ModeracionPendiente WHERE usuario_id = :usuario ORDER BY creado_ms DESC, id;
+
+siguienteSolicitud:
+SELECT * FROM ModeracionPendiente WHERE usuario_id = :usuario
+AND estado IN ('pendiente', 'error') AND permanente = 0 AND intentos < :maximo
+ORDER BY proximo_ms, creado_ms, id LIMIT 1;
+
+tomarSolicitud:
+UPDATE ModeracionPendiente SET estado = 'subiendo', intentos = intentos + 1 WHERE id = :id;
+
+finalizarSolicitud:
+UPDATE ModeracionPendiente SET estado = :estado, mensaje = :mensaje, proximo_ms = :proximo,
+    permanente = :permanente, intentos = :intentos WHERE id = :id AND estado = 'subiendo';
+
+recuperarSolicitudes:
+UPDATE ModeracionPendiente SET estado = 'error', mensaje = 'Se interrumpió el envío.'
+WHERE estado = 'subiendo';
+
+reintentarSolicitud:
+UPDATE ModeracionPendiente SET estado = 'pendiente', intentos = 0, proximo_ms = 0, mensaje = NULL
+WHERE usuario_id = :usuario AND id = :id AND estado = 'error' AND permanente = 0;
 
 leerPreferencia:
 SELECT valor FROM Preferencia WHERE clave = ?;

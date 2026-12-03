@@ -27,7 +27,7 @@ fun iniciarSincronizacionVotos(
 ) = iniciarColaConSesion(auth, red, alcance, reloj, votos::recuperar, votos::observarCola,
     { votos.siguiente(it)?.proximo_ms }, votos::procesar)
 
-private fun iniciarColaConSesion(
+internal fun iniciarColaConSesion(
     auth: AuthRepository, red: Conectividad, alcance: CoroutineScope, reloj: Clock,
     recuperar: () -> Unit, observar: (String) -> Flow<Unit>, proximo: (String) -> Long?,
     procesar: suspend (String) -> Unit

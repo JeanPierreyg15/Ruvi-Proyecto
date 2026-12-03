@@ -1,0 +1,20 @@
+ALTER TABLE Linea ADD COLUMN fusionada_en TEXT;
+
+CREATE TABLE ModeracionPendiente (
+    id TEXT NOT NULL PRIMARY KEY,
+    usuario_id TEXT NOT NULL,
+    clave TEXT NOT NULL,
+    linea_id TEXT NOT NULL,
+    objetivo_id TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    motivo TEXT,
+    comentario TEXT,
+    creado_ms INTEGER NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    intentos INTEGER NOT NULL DEFAULT 0,
+    proximo_ms INTEGER NOT NULL DEFAULT 0,
+    mensaje TEXT,
+    permanente INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(usuario_id, clave)
+);
+CREATE INDEX ModeracionPendiente_cola_idx ON ModeracionPendiente(usuario_id, estado, proximo_ms);

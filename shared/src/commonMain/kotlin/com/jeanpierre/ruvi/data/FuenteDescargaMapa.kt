@@ -30,9 +30,11 @@ internal interface FuenteDescargaMapa {
     suspend fun borrados(desde: Long, limite: Int): List<TrazaBorrada>
     suspend fun vigencias(lineas: List<String>): Map<String, VigenciaLinea> = emptyMap()
     suspend fun trazasDeLinea(linea: Linea, despues: String?, limite: Int): List<RutaRemota> = emptyList()
+    suspend fun lineaActual(linea: Linea): Linea = linea
 }
 
 internal class FuenteDescargaSupabase(private val remoto: Postgrest) : FuenteDescargaMapa {
+    override suspend fun lineaActual(linea: Linea): Linea = remoto.leerLineaPrincipal(linea.id) ?: linea
     override suspend fun vigencias(lineas: List<String>): Map<String, VigenciaLinea> = remoto.leerVigencias(lineas)
 
     override suspend fun trazasDeLinea(linea: Linea, despues: String?, limite: Int): List<RutaRemota> {

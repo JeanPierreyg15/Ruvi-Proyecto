@@ -141,7 +141,7 @@ abstract class ColaVotosTest {
                     UNIQUE (usuario_id, linea_id))
             """.trimIndent(), 0)
             driver.execute(null, "INSERT INTO Voto VALUES ('anterior', 'linea', 'A', 1, 1234, 'pendiente')", 0)
-            RuviDatabase.Schema.migrate(driver, 5, RuviDatabase.Schema.version)
+            RuviDatabase.Schema.migrate(driver, 5, 6)
             val migrado = db.ruviQueries.votoDeUsuarioEnLinea("A", "linea").executeAsOne()
             assertEquals("anterior", migrado.id)
             assertEquals(1_234L, migrado.creado_en)
