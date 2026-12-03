@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.AjustesRepository
 import com.jeanpierre.ruvi.data.CupoFotosAgotado
+import com.jeanpierre.ruvi.data.ModeracionRepository
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.VotoRepository
 import com.jeanpierre.ruvi.data.hayPendientesDeOtraCuenta
@@ -43,6 +44,7 @@ import com.jeanpierre.ruvi.ui.PantallaAjustes
 import com.jeanpierre.ruvi.ui.PantallaGrabar
 import com.jeanpierre.ruvi.ui.PantallaMisAportes
 import com.jeanpierre.ruvi.ui.PantallaPrincipal
+import com.jeanpierre.ruvi.ui.PantallaSolicitudes
 import com.jeanpierre.ruvi.ui.RecorridoLinea
 import com.jeanpierre.ruvi.ui.ServiciosFotos
 import com.jeanpierre.ruvi.ui.descripcionAccion
@@ -51,6 +53,9 @@ import com.jeanpierre.ruvi.ui.sinConexion
 import com.jeanpierre.ruvi.ui.tema.TemaRuvi
 import com.jeanpierre.ruvi.util.sugerirLinea
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun App(
@@ -60,6 +65,7 @@ fun App(
     auth: AuthRepository,
     sincronizacion: SincronizacionRepository,
     votos: VotoRepository,
+    moderacion: ModeracionRepository,
     fotos: ServiciosFotos,
     onRevisarSincronizacion: () -> Unit,
     navegador: Navegador,
@@ -257,14 +263,27 @@ fun App(
                 }
                 is Pantalla.DetalleLinea -> {
                     val linea = remember(pantalla.id) { repositorio.buscarLinea(pantalla.id) }
+                    LaunchedEffect(pantalla.id, desconectado) {
+                        if (!desconectado) {
+                            try {
+                                val principal = withContext(Dispatchers.IO) { moderacion.resolverLinea(pantalla.id) }
+                                navegador.redirigirLinea(pantalla.id, principal)
+                            } catch (cancelacion: CancellationException) {
+                                throw cancelacion
+                            } catch (_: Exception) {
+                                // El detalle conserva la caché y su propia consulta muestra el error de red.
+                            }
+                        }
+                    }
                     if (linea == null) LaunchedEffect(pantalla.id) { navegador.atras() }
                     else {
                         val recorridos = remember(linea.id, rutasVisibles, remotas) {
                             val locales = rutasVisibles.filter { it.linea.id == linea.id && !it.borradoPendiente }.map {
-                                RecorridoLinea(it.traza.id, it.traza.sentido, it.traza.distanciaM, repositorio.puntos(it.traza.id))
+                                RecorridoLinea(it.traza.id, it.traza.sentido, it.traza.distanciaM, repositorio.puntos(it.traza.id),
+                                    publicado = !it.pendiente)
                             }
                             (locales + remotas.filter { it.linea.id == linea.id }.map {
-                                RecorridoLinea(it.id, it.sentido, it.distanciaM, it.puntos)
+                                RecorridoLinea(it.id, it.sentido, it.distanciaM, it.puntos, publicado = true)
                             }).distinctBy { it.id }
                         }
                         key(cuentaLocal) {
@@ -278,21 +297,26 @@ fun App(
                                 oscuro = oscuro,
                                 fotos = fotos,
                                 votos = votos,
+                                moderacion = moderacion,
+                                remotas = remotas,
                                 sincronizacion = sincronizacion,
                                 onVotar = { vigente ->
                                     if (!votos.guardar(linea.id, cuentaLocal, vigente)) solicitarAccion(MotivoAcceso.VOTAR)
                                 },
+                                onPedirAcceso = { solicitarAccion(MotivoAcceso.MODERAR) },
                                 onVolver = { navegador.atras() }
                             )
                         }
                     }
                 }
+                Pantalla.Solicitudes -> PantallaSolicitudes(cuentaLocal, moderacion) { navegador.atras() }
                 Pantalla.Ajustes -> PantallaAjustes(
                     tema = tema,
                     sesion = sesion,
                     hayRutasSinSubir = rutasVisibles.any { it.pendiente && !it.borradoPendiente },
                     onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
                     onCerrarSesion = auth::cerrarSesion,
+                    onSolicitudes = cuentaLocal?.let { { navegador.ir(Pantalla.Solicitudes) } },
                     onCambiarTema = { nuevo ->
                         tema = nuevo
                         ajustes.guardarTema(nuevo)

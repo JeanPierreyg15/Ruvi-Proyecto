@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,12 +36,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.VotoRepository
+import com.jeanpierre.ruvi.data.ModeracionRepository
 import com.jeanpierre.ruvi.domain.EstadoVigencia
 import com.jeanpierre.ruvi.domain.EstadoVoto
 import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.domain.MiVoto
+import com.jeanpierre.ruvi.domain.ObjetivoReporte
 import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.ResultadoDescargaMapa
+import com.jeanpierre.ruvi.domain.RutaRemota
 import com.jeanpierre.ruvi.domain.Sentido
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.VigenciaLinea
@@ -50,7 +54,9 @@ import com.jeanpierre.ruvi.util.formatoDistancia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal data class RecorridoLinea(val id: String, val sentido: Sentido?, val distanciaM: Double, val puntos: List<PuntoGps>)
+internal data class RecorridoLinea(
+    val id: String, val sentido: Sentido?, val distanciaM: Double, val puntos: List<PuntoGps>, val publicado: Boolean
+)
 
 @Composable
 internal fun DetalleLinea(
@@ -63,8 +69,11 @@ internal fun DetalleLinea(
     oscuro: Boolean,
     fotos: ServiciosFotos,
     votos: VotoRepository,
+    moderacion: ModeracionRepository,
+    remotas: List<RutaRemota>,
     sincronizacion: SincronizacionRepository,
     onVotar: (Boolean) -> Unit,
+    onPedirAcceso: () -> Unit,
     onVolver: () -> Unit
 ) {
     var sentido by rememberSaveable(linea.id) { mutableStateOf<String?>(null) }
@@ -79,6 +88,21 @@ internal fun DetalleLinea(
         recorridos.filter { sentido == null || (it.sentido?.clave ?: "sin_sentido") == sentido }
     }
     val traza = filtrados.firstOrNull { it.id == seleccionado } ?: filtrados.firstOrNull()
+    val referenciaFusion = traza?.takeIf { it.publicado && it.puntos.size >= 2 }
+        ?: recorridos.firstOrNull { it.publicado && it.puntos.size >= 2 }
+    var reporte by remember(linea.id) { mutableStateOf<ContenidoReportable?>(null) }
+    var fusion by remember(linea.id) { mutableStateOf(false) }
+    var confirmacion by remember(linea.id) { mutableStateOf(false) }
+
+    fun reportar(tipo: ObjetivoReporte, id: String) {
+        if (cuenta == null) onPedirAcceso() else reporte = ContenidoReportable(tipo, id)
+    }
+
+    fun confirmarEnvio() {
+        reporte = null
+        fusion = false
+        confirmacion = true
+    }
 
     LaunchedEffect(linea.id, desconectado, revision) {
         if (desconectado) {
@@ -123,6 +147,15 @@ internal fun DetalleLinea(
                     PanelVoto(miVoto, desconectado, onVotar) {
                         if (cuenta != null) votos.reintentar(linea.id, cuenta)
                     }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)) {
+                        TextButton(onClick = { reportar(ObjetivoReporte.LINEA, linea.id) },
+                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Reportar línea") }
+                        TextButton(
+                            onClick = { if (cuenta == null) onPedirAcceso() else fusion = true },
+                            enabled = referenciaFusion != null,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Proponer fusión") }
+                    }
                     when {
                         desconectado -> Text("Sin conexión. Se muestran los datos guardados.")
                         actualizando -> Text("Actualizando línea…")
@@ -156,6 +189,9 @@ internal fun DetalleLinea(
                     val marco = Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.large)
                     if (!desconectado && motorMapaDisponible()) MapaRuta(traza.puntos, oscuro, marco)
                     else RutaCanvas(traza.puntos, marco)
+                    if (traza.publicado) TextButton(
+                        onClick = { reportar(ObjetivoReporte.TRAZA, traza.id) }, modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Reportar recorrido") }
                 }
             }
             itemsIndexed(filtrados, key = { _, recorrido -> recorrido.id }) { indice, recorrido ->
@@ -166,8 +202,31 @@ internal fun DetalleLinea(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 )
             }
-            item { GaleriaFotos(fotos, linea.id, cuenta, desconectado) }
+            item {
+                GaleriaFotos(fotos, linea.id, cuenta, desconectado,
+                    onReportar = { reportar(ObjetivoReporte.FOTO, it) })
+            }
         }
+    }
+    reporte?.let { contenido ->
+        FormularioReporte(contenido.tipo, onCerrar = { reporte = null }, onEnviar = { motivo, comentario ->
+            moderacion.reportar(cuenta, linea.id, contenido.tipo, contenido.id, motivo, comentario)
+        }, onConfirmado = ::confirmarEnvio)
+    }
+    if (fusion && referenciaFusion != null) {
+        FormularioFusion(
+            linea, referenciaFusion.puntos, remotas, desconectado, oscuro, moderacion,
+            onCerrar = { fusion = false }, onEnviar = { moderacion.proponer(cuenta, linea.id, it) },
+            onConfirmado = ::confirmarEnvio
+        )
+    }
+    if (confirmacion) {
+        AlertDialog(
+            onDismissRequest = { confirmacion = false },
+            title = { Text("Gracias, lo revisaremos") },
+            text = { Text("Tu solicitud quedó guardada para enviarse con conexión. Puedes ver su estado en Ajustes → Cuenta → Mis solicitudes.") },
+            confirmButton = { TextButton(onClick = { confirmacion = false }) { Text("Entendido") } }
+        )
     }
 }
 

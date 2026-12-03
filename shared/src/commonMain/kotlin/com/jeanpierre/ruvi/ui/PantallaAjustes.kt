@@ -49,6 +49,7 @@ fun PantallaAjustes(
     hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
+    onSolicitudes: (() -> Unit)?,
     onCambiarTema: (Tema) -> Unit,
     onAbrirAjustesBateria: () -> Unit
 ) {
@@ -59,7 +60,7 @@ fun PantallaAjustes(
                 .padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion)
+            SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion, onSolicitudes)
             SeccionAjustes("Apariencia") {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {
@@ -100,7 +101,8 @@ private fun SeccionCuenta(
     sesion: EstadoSesion,
     hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
-    onCerrarSesion: suspend () -> ResultadoAuth
+    onCerrarSesion: suspend () -> ResultadoAuth,
+    onSolicitudes: (() -> Unit)?
 ) {
     val alcance = rememberCoroutineScope()
     var cerrando by remember { mutableStateOf(false) }
@@ -134,6 +136,9 @@ private fun SeccionCuenta(
             is EstadoSesion.Autenticada -> Text(sesion.correo ?: "Sesión iniciada")
         }
         if (sesion is EstadoSesion.Autenticada || sesion is EstadoSesion.NoVerificada) {
+            if (onSolicitudes != null) {
+                TextButton(onClick = onSolicitudes, modifier = Modifier.heightIn(min = 48.dp)) { Text("Mis solicitudes") }
+            }
             val etiqueta = if (cerrando) "Cerrando sesión…" else "Cerrar sesión"
             Button(
                 onClick = {

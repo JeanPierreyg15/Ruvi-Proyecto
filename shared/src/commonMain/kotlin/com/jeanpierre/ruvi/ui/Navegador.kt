@@ -12,11 +12,13 @@ sealed interface Pantalla {
     data object Ajustes : Pestana
     data class Detalle(val id: String) : Pantalla
     data class DetalleLinea(val id: String) : Pantalla
+    data object Solicitudes : Pantalla
     data class Acceso(val motivo: MotivoAcceso) : Pantalla
 }
 
 enum class MotivoAcceso(val solicitud: String, val aviso: String?) {
     CUENTA("Accede a tu cuenta de Ruvi", null),
+    MODERAR("Inicia sesión para reportar contenido o proponer una fusión", "Ya puedes enviar tu solicitud."),
     SUBIR(
         "Para subir tu ruta y que otros la vean, inicia sesión",
         "Tu ruta se subirá cuando haya conexión y tu sesión esté activa."
@@ -39,6 +41,12 @@ class Navegador {
 
     fun ir(pantalla: Pantalla) {
         if (pantalla != actual) pila = pila + pantalla
+    }
+
+    internal fun redirigirLinea(origen: String, principal: String) {
+        if (origen != principal && actual == Pantalla.DetalleLinea(origen)) {
+            pila = pila.dropLast(1) + Pantalla.DetalleLinea(principal)
+        }
     }
 
     fun seleccionar(pestana: Pantalla.Pestana) {

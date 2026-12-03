@@ -36,9 +36,11 @@ import org.maplibre.spatialk.geojson.Position
 fun MapaRuta(
     puntos: List<PuntoGps>,
     oscuro: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    comparacion: List<PuntoGps> = emptyList()
 ) {
-    val centro = remember(puntos) {
+    val totales = remember(puntos, comparacion) { puntos + comparacion }
+    val centro = remember(totales) {
         if (puntos.isEmpty()) {
             Position(longitude = -75.7286, latitude = -14.0678)
         } else {
@@ -55,6 +57,7 @@ fun MapaRuta(
 
     var tresD by remember { mutableStateOf(false) }
     val colorTraza = MaterialTheme.colorScheme.primary
+    val colorComparacion = MaterialTheme.colorScheme.tertiary
     val estado = rememberMapState(
         baseStyle = estiloMapa(oscuro, tresD),
         initialCameraPosition = CameraPosition(center = centro, zoom = 14.0)
@@ -72,11 +75,24 @@ fun MapaRuta(
             color = const(colorTraza),
             width = const(6.dp)
         )
+        if (comparacion.size >= 2) {
+            val alternativa = remember(comparacion) {
+                LineString(comparacion.map { Position(longitude = it.lon, latitude = it.lat) })
+            }
+            val secundaria = rememberGeoJsonSource(GeoJsonData.Features(alternativa))
+            LineLayer(
+                id = "comparacion",
+                source = secundaria,
+                color = const(colorComparacion),
+                width = const(4.dp),
+                dasharray = const(listOf<Number>(2.5, 1.5))
+            )
+        }
     }
 
     // A3 + A5: encaja la cámara a la ruta completa, en 2D (pitch 0) o 3D (pitch 50).
-    LaunchedEffect(puntos, tresD) {
-        val caja = cajaDe(puntos)
+    LaunchedEffect(totales, tresD) {
+        val caja = cajaDe(totales)
         if (caja != null) {
             estado.fitCameraToBounds(
                 boundingBox = caja,

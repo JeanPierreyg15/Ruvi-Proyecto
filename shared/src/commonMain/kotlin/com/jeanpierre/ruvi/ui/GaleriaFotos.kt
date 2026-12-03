@@ -72,7 +72,8 @@ internal fun GaleriaFotos(
     cuenta: String?,
     desconectado: Boolean,
     adjuntas: SnapshotStateList<ByteArray>? = null,
-    onProcesando: (Boolean) -> Unit = {}
+    onProcesando: (Boolean) -> Unit = {},
+    onReportar: ((String) -> Unit)? = null
 ) {
     val repositorio = servicios.repositorio
     val consulta = remember(linea, cuenta, repositorio) { linea?.let { repositorio.observar(it, cuenta) } }
@@ -141,7 +142,8 @@ internal fun GaleriaFotos(
                     TarjetaFoto(
                         foto, cuenta, desconectado, servicios,
                         onBorrar = { confirmar = foto },
-                        onReintentar = { if (cuenta != null) repositorio.reintentar(foto.id, cuenta) }
+                        onReintentar = { if (cuenta != null) repositorio.reintentar(foto.id, cuenta) },
+                        onReportar = onReportar?.let { reportar -> { reportar(foto.id) } }
                     )
                 }
             }
@@ -185,7 +187,7 @@ internal fun GaleriaFotos(
 @Composable
 private fun TarjetaFoto(
     foto: FotoLinea, cuenta: String?, desconectado: Boolean, servicios: ServiciosFotos,
-    onBorrar: () -> Unit, onReintentar: () -> Unit
+    onBorrar: () -> Unit, onReintentar: () -> Unit, onReportar: (() -> Unit)?
 ) {
     var errorImagen by remember(foto.id, desconectado, foto.estado, foto.borrar) { mutableStateOf(false) }
     val imagen by produceState<ImageBitmap?>(null, foto, desconectado, cuenta) {
@@ -221,6 +223,8 @@ private fun TarjetaFoto(
             Text(estado)
             if (foto.estado == "error") TextButton(onClick = onReintentar) { Text("Reintentar") }
             if (!foto.borrar) TextButton(onClick = onBorrar) { Text("Eliminar foto") }
+        } else if (foto.publica && onReportar != null) {
+            TextButton(onClick = onReportar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reportar foto") }
         }
     }
 }

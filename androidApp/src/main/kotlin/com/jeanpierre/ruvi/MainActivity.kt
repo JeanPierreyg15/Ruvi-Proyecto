@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 auth = app.authRepository,
                 sincronizacion = app.sincronizacion,
                 votos = app.votos,
+                moderacion = app.moderacion,
                 fotos = app.fotos,
                 onRevisarSincronizacion = app.sincronizador::solicitarRevision,
                 navegador = app.navegador,
