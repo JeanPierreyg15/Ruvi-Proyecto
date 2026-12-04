@@ -23,14 +23,18 @@ class FiltroGpsTest {
     }
 
     @Test
-    fun aceptaElLimiteDePrecisionYRechazaValoresInvalidos() {
-        val filtro = FiltroGps()
+    fun aceptaElUmbralInicialYLuegoElMaximoEnLosPuntosSiguientes() {
+        val ahoraMs = 0L
+        val filtro = FiltroGps(ahoraMs = { ahoraMs })
+        val inicial = ParametrosGps.PRECISION_INICIAL_M
         val limite = ParametrosGps.PRECISION_MAXIMA_M
-        listOf(null, Float.NaN, Float.POSITIVE_INFINITY, -1f, limite + 0.1f).forEach { precision ->
-            assertFalse(filtro.aceptar(punto(-14.0, -75.0, 0, precision)))
-        }
-        assertTrue(filtro.aceptar(punto(-14.0, -75.0, 0, limite)))
-        assertFalse(filtro.aceptar(punto(-14.0001, -75.0, 2_000, limite + 0.1f)))
+        listOf(null, Float.NaN, Float.POSITIVE_INFINITY, -1f, inicial + 0.1f, limite + 0.1f)
+            .forEach { precision ->
+                assertFalse(filtro.aceptar(punto(-14.0, -75.0, 0, precision)))
+            }
+        assertTrue(filtro.aceptar(punto(-14.0, -75.0, 0, inicial)))
+        assertTrue(filtro.aceptar(punto(-14.0001, -75.0, 2_000, limite)))
+        assertFalse(filtro.aceptar(punto(-14.0002, -75.0, 4_000, limite + 0.1f)))
     }
 
     @Test
@@ -42,7 +46,7 @@ class FiltroGpsTest {
     }
 
     @Test
-    fun grabadorNoPersistePuntosHastaTenerPrecisionAceptableEnCadaInicio() {
+    fun grabadorPersisteLaPrimeraUbicacionBuenaYReiniciaElFiltroEnCadaInicio() {
         lateinit var emitir: (PuntoGps) -> Unit
         val proveedor = object : UbicacionProvider {
             override fun iniciar(onPunto: (PuntoGps) -> Unit) { emitir = onPunto }
@@ -59,19 +63,71 @@ class FiltroGpsTest {
         grabador.iniciar()
         emitir(punto(37.0, -120.0, 0, 50f))
         emitir(punto(-14.0, -75.0, 2_000, null))
+        emitir(punto(-14.0, -75.0, 3_000, ParametrosGps.PRECISION_INICIAL_M + 0.1f))
         assertTrue(grabador.puntos.isEmpty())
         assertTrue(guardados.isEmpty())
 
-        val primero = punto(-14.0, -75.0, 4_000, ParametrosGps.PRECISION_MAXIMA_M)
+        val primero = punto(-14.0, -75.0, 4_000, ParametrosGps.PRECISION_INICIAL_M)
+        val segundo = punto(-14.0001, -75.0, 7_000, ParametrosGps.PRECISION_MAXIMA_M)
         emitir(primero)
-        assertEquals(listOf(primero), grabador.puntos.toList())
-        assertEquals(listOf(primero), guardados)
+        emitir(segundo)
+        assertEquals(listOf(primero, segundo), grabador.puntos.toList())
+        assertEquals(listOf(primero, segundo), guardados)
 
         grabador.detener()
         grabador.iniciar()
-        emitir(punto(-14.0, -75.0, 6_000, 26f))
+        emitir(punto(-14.0, -75.0, 8_000, ParametrosGps.PRECISION_INICIAL_M + 0.1f))
         assertTrue(grabador.puntos.isEmpty())
         assertTrue(guardados.isEmpty())
+    }
+
+    @Test
+    fun grabadorRelajaLaPrecisionTrasLaEsperaYReiniciaElPlazoEnCadaGrabacion() {
+        lateinit var emitir: (PuntoGps) -> Unit
+        val proveedor = object : UbicacionProvider {
+            override fun iniciar(onPunto: (PuntoGps) -> Unit) { emitir = onPunto }
+            override fun detener() = Unit
+        }
+        val guardados = mutableListOf<PuntoGps>()
+        val borrador = object : BorradorGrabacion {
+            override fun iniciar() = limpiar()
+            override fun agregar(punto: PuntoGps) { guardados.add(punto) }
+            override fun puntos() = guardados.toList()
+            override fun limpiar() = guardados.clear()
+        }
+        var ahoraMs = 0L
+        val filtro = FiltroGps(ahoraMs = { ahoraMs })
+        val grabador = Grabador(proveedor, borrador, filtro)
+        val precisionFloja = ParametrosGps.PRECISION_INICIAL_M + 1f
+        grabador.iniciar()
+
+        emitir(punto(-14.0, -75.0, 0, precisionFloja))
+        ahoraMs = ParametrosGps.ESPERA_PRECISION_INICIAL_MS - 1
+        emitir(punto(-14.0, -75.0, 2_000, precisionFloja))
+        assertTrue(grabador.puntos.isEmpty())
+        assertTrue(guardados.isEmpty())
+
+        ahoraMs++
+        val primero = punto(-14.0, -75.0, 4_000, precisionFloja)
+        val segundo = punto(-14.0001, -75.0, 7_000, ParametrosGps.PRECISION_MAXIMA_M)
+        emitir(primero)
+        emitir(segundo)
+        assertEquals(listOf(primero, segundo), grabador.puntos.toList())
+        assertEquals(listOf(primero, segundo), guardados)
+
+        grabador.detener()
+        grabador.iniciar()
+        emitir(punto(-14.0, -75.0, 8_000, precisionFloja))
+        ahoraMs += ParametrosGps.ESPERA_PRECISION_INICIAL_MS - 1
+        emitir(punto(-14.0, -75.0, 10_000, precisionFloja))
+        assertTrue(grabador.puntos.isEmpty())
+        assertTrue(guardados.isEmpty())
+
+        ahoraMs++
+        val primeroTrasReiniciar = punto(-14.0, -75.0, 12_000, precisionFloja)
+        emitir(primeroTrasReiniciar)
+        assertEquals(listOf(primeroTrasReiniciar), grabador.puntos.toList())
+        assertEquals(listOf(primeroTrasReiniciar), guardados)
     }
 
     @Test

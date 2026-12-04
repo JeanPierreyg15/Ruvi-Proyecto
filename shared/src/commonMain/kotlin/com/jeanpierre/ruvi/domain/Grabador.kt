@@ -10,15 +10,14 @@ import kotlin.uuid.Uuid
 
 class Grabador(
     private val ubicacion: UbicacionProvider,
-    private val borrador: BorradorGrabacion? = null
+    private val borrador: BorradorGrabacion? = null,
+    private val filtro: FiltroGps = FiltroGps()
 ) {
 
     val puntos = mutableStateListOf<PuntoGps>()
     var pendiente by mutableStateOf<Ruta?>(null)
     var grabando by mutableStateOf(false)
         private set
-
-    private val filtro = FiltroGps()
 
     fun iniciar() {
         puntos.clear()
