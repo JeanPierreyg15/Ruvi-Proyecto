@@ -19,7 +19,8 @@
 - [x] **C3: Cuenta, privacidad y legal**
   - **Objetivo:** Implementar la gestión completa de cuenta (eliminación/baja de cuenta o datos personales según políticas de tiendas móviles), política de privacidad y términos legales accesibles desde `PantallaAjustes` y `PantallaAcceso`.
   - **Restricciones:** Código compartido en `shared/src/commonMain/kotlin/com/jeanpierre/ruvi/`, cumplimiento estricto de RLS y eliminación/anonimización segura en Supabase si aplica, textos de interfaz en español, pruebas unitarias en `commonTest` y validación con `gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest`.
-  - **Verificación:** 66 pruebas de host aprobadas y baja comprobada en PostgreSQL/PostGIS local. Pendiente en el entorno alojado: aplicar la migración 11, desplegar la función, publicar el formulario web de baja y comprobar el flujo con cuentas desechables.
+  - **Verificación:** 66 pruebas de host aprobadas y baja comprobada en PostgreSQL/PostGIS local. En Supabase alojado, el MCP confirmó en modo de solo lectura los objetos de la migración `20261203000300_baja_cuenta.sql` (11) y la Edge Function `eliminar-cuenta` activa. El historial de migraciones que expone el MCP está vacío; la comprobación se hizo contra el catálogo de la base.
+  - **Pendiente de validación en el entorno alojado:** Publicar el formulario web de baja y comprobar el flujo completo con cuentas desechables.
 
 ---
 
