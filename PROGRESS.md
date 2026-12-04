@@ -41,6 +41,17 @@
 
 ---
 
+## Preparación del APK para testers
+
+- [x] **Firma, versión y respaldo** (`16747f9`): versión `1.0.1` (`versionCode 2`), firma de release obligatoria y respaldo desactivado. Debug y 75 pruebas pasaron; release sin claves dio el mensaje esperado. Pendiente: instalar una actualización firmada con la misma keystore sobre un APK anterior.
+- [x] **Migraciones SQLite** (`9782873`): prueba de migración desde B3 con el driver real de SQLite y regla de migraciones en `AGENTS.md`. Pasaron 76 pruebas. Pendiente: comprobar en el celular que una actualización conserva rutas, borradores y preferencias.
+- [x] **Límites de subida** (`95735c8`): 78 pruebas de host y verificación local de PostgreSQL/PostGIS. Pendientes el despliegue y las pruebas con dos cuentas según el prechequeo anterior.
+- [x] **Estados de Mis rutas** (`0f445ab`): mensaje sin conexión para subidas pendientes, motivos de errores visibles y reintento existente conservado. Pasaron 81 pruebas. Pendiente: grabar en modo avión y comprobar la subida al volver a tener internet.
+- [x] **Arranque del GPS** (`12b794e`): primer punto con precisión de hasta 15 m durante 10 s y hasta 20 m tras la espera; 20 m es el máximo general. Pasaron 82 pruebas. Pendiente: comparar los inicios de recorridos reales con buena señal y señal débil.
+- [x] **Nombre de línea nueva** (`4b0cc90`): mínimo de tres caracteres y una letra o número, con un ejemplo en el formulario. Pasaron 84 pruebas. Pendiente: probar nombres cortos o de solo signos y elegir una línea existente en el celular.
+
+---
+
 ## Fase D: Offline y datos reales
 
 - [x] **D1: Descarga de la ciudad de Ica para mapa offline**
