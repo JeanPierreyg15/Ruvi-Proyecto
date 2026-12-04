@@ -2,6 +2,7 @@ package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -55,12 +56,17 @@ internal fun fechaRuta(tiempoMs: Long, corta: Boolean = false): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EncabezadoSecundario(titulo: String, onVolver: (() -> Unit)? = null) {
+internal fun EncabezadoSecundario(
+    titulo: String,
+    onVolver: (() -> Unit)? = null,
+    acciones: @Composable RowScope.() -> Unit = {}
+) {
     TopAppBar(
         windowInsets = WindowInsets(0),
         title = {
             Text(titulo, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         },
+        actions = acciones,
         navigationIcon = {
             if (onVolver != null) {
                 IconButton(

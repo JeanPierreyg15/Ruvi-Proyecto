@@ -15,19 +15,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +60,7 @@ import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.ZonaMapa
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.IconoTransporte
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
 import kotlinx.coroutines.Dispatchers
@@ -186,19 +189,14 @@ fun PantallaPrincipal(
                 modifier = Modifier.onSizeChanged { altoFiltros = it.height }
                     .statusBarsPadding().padding(top = Espacio.corto),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shadowElevation = 3.dp
             ) {
                 Column(
                     modifier = Modifier.padding(Espacio.corto),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
                 ) {
-                    Text(
-                        "Toca un tipo para mostrarlo u ocultarlo",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium
-                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(Espacio.minimo, Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
@@ -218,15 +216,17 @@ fun PantallaPrincipal(
                             selected = ocultarDudosas,
                             onClick = { ocultarDudosas = !ocultarDudosas },
                             label = { Text("Ocultar dudosas") },
+                            leadingIcon = { Icon(IconosRuvi.Alerta, null, Modifier.size(16.dp)) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                         if (mapaDisponible) {
-                            TextButton(
+                            AccionTonal(
+                                texto = if (estado.value is EstadoMapa.Error) "Reintentar mapa" else "Actualizar mapa",
+                                icono = IconosRuvi.Actualizar,
                                 onClick = { solicitudActualizacion++ },
                                 enabled = zonas.isNotEmpty() && !desconectado && !sesionCargando &&
-                                    estado.value != EstadoMapa.Actualizando && estado.value != EstadoMapa.NoConfigurado,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) { Text(if (estado.value is EstadoMapa.Error) "Reintentar mapa" else "Actualizar mapa") }
+                                    estado.value != EstadoMapa.Actualizando && estado.value != EstadoMapa.NoConfigurado
+                            )
                         }
                     }
                 }
@@ -238,17 +238,18 @@ fun PantallaPrincipal(
             }
         }
 
-        Button(
+        ExtendedFloatingActionButton(
             onClick = onGrabar,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            icon = { Icon(IconosRuvi.Grabar, null) },
+            text = { Text("Grabar") },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.align(Alignment.BottomEnd)
                 .onSizeChanged { altoAcciones = it.height }
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .fillMaxWidth()
                 .padding(horizontal = Espacio.normal, vertical = Espacio.corto)
-                .heightIn(min = 60.dp).descripcionAccion("Abrir grabación de ruta")
-        ) {
-            Text("Grabar", style = MaterialTheme.typography.titleMedium)
-        }
+                .descripcionAccion("Abrir grabación de ruta")
+        )
     }
 
     visibles.firstOrNull { it.id == rutaSeleccionada }?.let { ruta ->
@@ -321,8 +322,8 @@ private fun FiltroTransporte(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Espacio.minimo)
         ) {
-            IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant)
-            Text(tipo.etiqueta, style = MaterialTheme.typography.labelLarge)
+            IconoTransporte(tipo, if (seleccionado) colorTipo else colores.onSurfaceVariant, Modifier.size(18.dp))
+            Text(tipo.etiqueta, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -366,14 +367,14 @@ private fun ResumenRutaEnMapa(
                 "${tarifaVisible(ruta.linea.tarifa)} · ${formatoDistancia(ruta.distanciaM)}",
                 style = MaterialTheme.typography.bodyLarge
             )
-            TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver línea y votar") }
+            AccionTonal("Ver línea y votar", IconosRuvi.Vigente, onVerLinea)
             if (ruta.propia && ruta.local) {
                 Button(
                     onClick = onDetalle,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                         .descripcionAccion("Ver detalle de ${ruta.nombre}")
                 ) {
-                    Text("Ver detalle")
+                    EtiquetaAccion(IconosRuvi.Ruta, "Ver detalle")
                 }
             }
         }

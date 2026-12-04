@@ -3,22 +3,24 @@ package com.jeanpierre.ruvi.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,45 +34,45 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import org.maplibre.compose.overlay.LocalViewportInsets
 import org.maplibre.compose.overlay.MaplibreLogo
 
 @Composable
 @UiComposable
-internal fun CreditosMapa(oscuroPersonalizado: Boolean) {
+internal fun CreditosMapa(oscuroPersonalizado: Boolean, juntoAlBoton: Boolean = false) {
     val insets = LocalViewportInsets.current
+    val margen = if (juntoAlBoton) PaddingValues() else insets
     var abierto by remember { mutableStateOf(false) }
     val colores = MaterialTheme.colorScheme
     Box(
-        Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
+        Modifier.fillMaxSize().padding(margen).consumeWindowInsets(margen)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(Espacio.corto),
         contentAlignment = Alignment.BottomStart
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
-            verticalArrangement = Arrangement.spacedBy(Espacio.minimo),
-            itemVerticalAlignment = Alignment.CenterVertically
+        Surface(
+            onClick = { abierto = true },
+            modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 178.dp).semantics {
+                contentDescription = "Créditos del mapa: MapLibre, OpenFreeMap, OpenMapTiles y OpenStreetMap"
+            },
+            shape = MaterialTheme.shapes.medium,
+            color = colores.surface,
+            contentColor = colores.onSurface,
+            shadowElevation = 1.dp
         ) {
-            MaplibreLogo(contentDescription = "MapLibre", onClick = null)
-            Surface(
-                onClick = { abierto = true },
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    contentDescription = "Créditos del mapa: OpenFreeMap, OpenMapTiles y OpenStreetMap"
-                },
-                shape = MaterialTheme.shapes.medium,
-                color = colores.surface,
-                contentColor = colores.onSurface
+            Column(
+                Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
+                verticalArrangement = Arrangement.Center
             ) {
-                Box(
-                    Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
-                    contentAlignment = Alignment.Center
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Espacio.minimo),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    MaplibreLogo(Modifier.width(54.dp), contentDescription = null, onClick = null)
+                    Text("OpenFreeMap", style = MaterialTheme.typography.labelSmall)
                 }
+                Text("© OpenMapTiles · © OSM", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -97,7 +99,7 @@ internal fun CreditosMapa(oscuroPersonalizado: Boolean) {
                 }
             },
             confirmButton = {
-                TextButton(
+                OutlinedButton(
                     onClick = { abierto = false },
                     modifier = Modifier.heightIn(min = 48.dp).descripcionAccion("Cerrar créditos del mapa")
                 ) {
@@ -110,8 +112,5 @@ internal fun CreditosMapa(oscuroPersonalizado: Boolean) {
 
 @Composable
 private fun EnlaceCredito(nombre: String, url: String, abrir: (String) -> Unit) {
-    TextButton(
-        onClick = { runCatching { abrir(url) } },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion("Abrir $nombre")
-    ) { Text(nombre) }
+    FilaAjuste(nombre, IconosRuvi.Mapa, onClick = { runCatching { abrir(url) } })
 }

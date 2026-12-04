@@ -91,7 +91,9 @@ private val Tipografia = Typography(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold,
         fontSize = 24.sp, lineHeight = 30.sp
     ),
+    titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
     titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
     bodySmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
@@ -103,8 +105,8 @@ private val Tipografia = Typography(
 private val Formas = Shapes(
     extraSmall = RoundedCornerShape(Espacio.minimo),
     small = RoundedCornerShape(Espacio.corto),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(Espacio.normal),
+    medium = RoundedCornerShape(Espacio.normal),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(Espacio.amplio)
 )
 

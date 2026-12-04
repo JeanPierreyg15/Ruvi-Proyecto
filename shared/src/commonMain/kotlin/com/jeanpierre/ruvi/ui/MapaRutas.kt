@@ -156,6 +156,6 @@ fun MapaRutas(
         viewportInsets = insets,
         interactions = InteraccionesMapa2D
     ) {
-        CreditosMapa(oscuroPersonalizado = oscuro)
+        CreditosMapa(oscuroPersonalizado = oscuro, juntoAlBoton = true)
     }
 }
