@@ -105,7 +105,7 @@ fun PantallaMisAportes(
             items(rutas, key = { it.traza.id }) { ruta ->
                 val errorPropio = ruta.traza.estadoSync == "error" && cuenta != null && ruta.usuarioId == cuenta
                 TarjetaAporte(
-                    ruta, oscuro,
+                    ruta, oscuro, desconectado,
                     onReintentar = if (errorPropio && !ruta.errorPermanente && !ruta.esperaCupo) {
                         { onReintentar(ruta.traza.id) }
                     } else null,
@@ -147,6 +147,7 @@ fun PantallaMisAportes(
 private fun TarjetaAporte(
     ruta: RutaResumen,
     oscuro: Boolean,
+    desconectado: Boolean,
     onReintentar: (() -> Unit)?,
     onDescartar: (() -> Unit)?,
     onVerLinea: () -> Unit,
@@ -193,14 +194,16 @@ private fun TarjetaAporte(
                 contentColor = if (traza.estadoSync == "sincronizado") colores.onPrimaryContainer else colores.onSecondaryContainer
             ) {
                 Text(
-                    estadoVisible(ruta), Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
+                    estadoVisible(ruta, desconectado), Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
             AccionTonal("Ver línea y votar", IconosRuvi.Vigente, onVerLinea)
+            if (traza.estadoSync == "error") {
+                ruta.ultimoError?.let { Text(it, color = colores.error, style = MaterialTheme.typography.bodySmall) }
+            }
             if (onReintentar != null) AccionTonal("Reintentar", IconosRuvi.Actualizar, onReintentar)
             if (onDescartar != null) {
-                ruta.ultimoError?.let { Text(it, color = colores.error, style = MaterialTheme.typography.bodySmall) }
                 OutlinedButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
                     EtiquetaAccion(IconosRuvi.Eliminar, "Descartar")
                 }

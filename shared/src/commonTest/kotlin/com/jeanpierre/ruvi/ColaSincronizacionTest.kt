@@ -149,6 +149,8 @@ abstract class ColaSincronizacionTest {
         runCurrent()
         assertEquals(4, intentos.size)
         repo.reintentar(id, "dueña")
+        assertEquals(0L, repo.pendientes("dueña").single().intentos)
+        assertEquals(0L, repo.pendientes("dueña").single().proximoIntentoMs)
         sincronizador.solicitarRevision()
         runCurrent()
         assertEquals(5, intentos.size)

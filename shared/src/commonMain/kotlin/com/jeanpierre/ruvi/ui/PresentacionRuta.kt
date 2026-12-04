@@ -35,8 +35,12 @@ internal fun nombreVisible(linea: Linea): String {
     return nombreSinTipo(linea.nombre, tipo.clave).ifBlank { "Línea sin nombre" }
 }
 
-internal fun estadoVisible(ruta: RutaResumen): String = when (ruta.traza.estadoSync) {
-    "pendiente" -> if (ruta.borradoPendiente) "Borrado pendiente" else "Solo en este teléfono"
+internal fun estadoVisible(ruta: RutaResumen, desconectado: Boolean = false): String = when (ruta.traza.estadoSync) {
+    "pendiente" -> when {
+        ruta.borradoPendiente -> "Borrado pendiente"
+        desconectado && ruta.usuarioId != null -> "Sin conexión: se subirá cuando haya internet"
+        else -> "Solo en este teléfono"
+    }
     "subiendo" -> if (ruta.borradoPendiente) "Borrando…" else "Subiendo…"
     "sincronizado" -> "Subida"
     "error" -> if (ruta.borradoPendiente) "Error al borrar" else "Error al subir"
