@@ -25,7 +25,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 7. **No cambies versiones de dependencias, de Kotlin, de Compose ni de AGP** sin avisar. El IDE muestra avisos de "Project update recommended / AGP Upgrade Assistant": ignóralos.
 8. **Convenciones:** identificadores y textos de la interfaz en español, como el código existente (`PuntoGps`, `Grabador`, `RutaRepository`). Package base: `com.jeanpierre.ruvi`.
 9. **Pruebas:** agrega pruebas unitarias en `commonTest` para la lógica pura (distancias, filtros, algoritmos).
-10. **Cambios de esquema de SQLDelight:** mientras no haya usuarios reales basta con desinstalar la app del emulador. Antes de publicar, usar migraciones `.sqm`.
+10. **Cambios en `Ruvi.sq`:** todo cambio exige una migración `.sqm` y una prueba de migración que compruebe la conservación de datos.
 
 ## 3. Entorno y stack
 
