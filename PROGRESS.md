@@ -26,10 +26,10 @@
 
 ## Fase D: Offline y datos reales
 
-- [ ] **D1: Descarga de la región de Ica para mapa offline**
-  - **Paso previo obligatorio (detener y consultar antes de codificar):** Revisar los términos de servicio de OpenFreeMap para confirmar si permiten descarga masiva de teselas/estilos para uso offline. Si no lo permiten, proponer una alternativa o un archivo PMTiles propio antes de implementar.
+- [~] **D1: Descarga de la ciudad de Ica para mapa offline**
   - **Proveedor confirmado:** La [guía móvil](https://openfreemap.org/quick_start/#mobile-apps) y los [términos de OpenFreeMap](https://openfreemap.org/tos/) permiten descargas iniciadas por el usuario, con topes de 3 000 teselas y 50 MB por descarga, hasta 4 solicitudes paralelas y un `User-Agent` que identifique a Ruvi.
-  - **Control de red pendiente:** MapLibre Compose 0.20.0 y su FFI no exponen un ajuste para reducir la concurrencia offline nativa de 20 a 4. El interceptor añade cabeceras y no sustituye el `User-Agent` nativo. La alternativa sin cambiar dependencias es mantener `OfflineStorage` y usar un [`MapResourceProvider`](https://maplibre.org/maplibre-compose/requests/) con cliente HTTP propio, concurrencia limitada a 4 y un único `User-Agent` versionado. Falta validar ese transporte antes de habilitar la descarga.
+  - **Implementación Android:** Dos estilos 2D secuenciales para el mismo recuadro de Ica (zoom 10–15). `OfflineStorage` usa un [`MapResourceProvider`](https://maplibre.org/maplibre-compose/requests/) separado del mapa visual, con límites persistentes, `User-Agent` versionado y confirmación sin Wi-Fi. Ajustes muestra la estimación, el progreso y los recursos guardados, permite pausar o borrar y acepta una URL alternativa de estilos.
+  - **Verificación:** Compilación Android y 75 pruebas de host aprobadas. En `Medium Phone API 37.0`, con Wi-Fi y una base de mapa nueva: 206 solicitudes de teselas, 5,64 MB contabilizados por el transporte, 3,91 MB de recursos guardados y 22 s para ambos estilos. Tras reabrir en modo avión con Wi-Fi apagado se vieron calles y rutas guardadas en ambos temas; al borrar volvieron al fondo simple. Pendiente captura de red para validar las cabeceras y la concurrencia reales. Véase la [guía offline](docs/offline.md).
 - [ ] **D2: Carga de datos reales iniciales (arranque en frío)**
   - Cargar entre 5 y 10 rutas reales de Ica (micros, combis o colectivos) grabadas a mano para resolver el estado vacío inicial del mapa.
 - [ ] **D3: Pruebas en dispositivo físico Android**

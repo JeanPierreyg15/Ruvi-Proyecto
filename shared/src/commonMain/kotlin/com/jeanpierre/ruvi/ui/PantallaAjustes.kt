@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.EstadoSesion
+import com.jeanpierre.ruvi.domain.MapaSinConexion
 import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.tema.Espacio
@@ -53,7 +54,8 @@ fun PantallaAjustes(
     onSolicitudes: (() -> Unit)?,
     onRevision: (() -> Unit)?,
     onCambiarTema: (Tema) -> Unit,
-    onAbrirAjustesBateria: () -> Unit
+    onAbrirAjustesBateria: () -> Unit,
+    mapaSinConexion: MapaSinConexion? = null
 ) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         EncabezadoSecundario("Ajustes")
@@ -90,6 +92,9 @@ fun PantallaAjustes(
                         }
                     }
                 }
+            }
+            if (mapaSinConexion != null) {
+                SeccionAjustes("Mapa sin conexión") { ControlesMapaSinConexion(mapaSinConexion) }
             }
             SeccionAjustes("Batería") {
                 Text(

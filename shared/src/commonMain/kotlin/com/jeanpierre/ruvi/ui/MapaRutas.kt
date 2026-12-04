@@ -77,7 +77,7 @@ fun MapaRutas(
     val colorEtiqueta = MaterialTheme.colorScheme.onSurface
     val bordeEtiqueta = MaterialTheme.colorScheme.surface
     val estado = rememberMapState(
-        baseStyle = if (desconectado) estiloMapaSinConexion(oscuro) else estiloMapa(oscuro),
+        baseStyle = estiloMapa(oscuro),
         initialCameraPosition = CameraPosition(center = centro, zoom = 12.0)
     ) {
         conLinea.forEach { ruta ->

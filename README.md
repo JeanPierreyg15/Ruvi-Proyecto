@@ -12,6 +12,10 @@ This is a Kotlin Multiplatform project targeting Android, iOS.
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
     folder is the appropriate location.
 
+### Mapa sin conexión
+
+En Android, **Ajustes → Mapa sin conexión** guarda el mapa base de Ica en tema claro y oscuro. Consulta [la guía offline](docs/offline.md) para conocer los límites, probar con modo avión o configurar un proveedor alternativo. Si Ruvi crece, considera [apoyar a OpenFreeMap](https://github.com/sponsors/hyperknot).
+
 ### Running the apps
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:

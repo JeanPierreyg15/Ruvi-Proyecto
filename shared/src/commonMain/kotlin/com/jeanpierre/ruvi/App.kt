@@ -6,6 +6,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +29,8 @@ import com.jeanpierre.ruvi.data.visiblesPara
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.EstilosMapa
+import com.jeanpierre.ruvi.domain.MapaSinConexion
 import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.Tema
@@ -39,6 +42,8 @@ import com.jeanpierre.ruvi.ui.DetalleLinea
 import com.jeanpierre.ruvi.ui.FormularioRuta
 import com.jeanpierre.ruvi.ui.GaleriaFotos
 import com.jeanpierre.ruvi.ui.MarcoNavegacion
+import com.jeanpierre.ruvi.ui.LocalConfiguracionMapa
+import com.jeanpierre.ruvi.ui.ConfiguracionMapaVisual
 import com.jeanpierre.ruvi.ui.MotivoAcceso
 import com.jeanpierre.ruvi.ui.Navegador
 import com.jeanpierre.ruvi.ui.Pantalla
@@ -76,7 +81,8 @@ fun App(
     navegador: Navegador,
     onIniciar: () -> Unit,
     onDetener: () -> Unit,
-    onAbrirAjustesBateria: () -> Unit
+    onAbrirAjustesBateria: () -> Unit,
+    mapaSinConexion: MapaSinConexion? = null
 ) {
     var tema by remember { mutableStateOf(ajustes.leerTema()) }
     val oscuro = when (tema) {
@@ -186,8 +192,13 @@ fun App(
             )
         }
 
+        val estilos = mapaSinConexion?.estilos?.collectAsState()?.value ?: EstilosMapa()
+        val paquetes = mapaSinConexion?.estado?.collectAsState()?.value
+        val mapaVisual = ConfiguracionMapaVisual(
+            estilos, desconectado, paquetes?.claroListo == true, paquetes?.oscuroListo == true
+        )
         val pantalla = navegador.actual
-        MarcoNavegacion(pantalla, navegador::seleccionar) {
+        val contenidoPantalla: @Composable () -> Unit = {
             when (pantalla) {
                 Pantalla.Principal -> {
                     PantallaPrincipal(
@@ -363,6 +374,7 @@ fun App(
                         },
                         onSolicitudes = cuentaLocal?.let { { navegador.ir(Pantalla.Solicitudes) } },
                         onRevision = if (esAdmin) ({ navegador.ir(Pantalla.RevisionModeracion) }) else null,
+                        mapaSinConexion = mapaSinConexion,
                         onCambiarTema = { nuevo ->
                             tema = nuevo
                             ajustes.guardarTema(nuevo)
@@ -382,6 +394,9 @@ fun App(
                     onVolver = { navegador.atras() }
                 )
             }
+        }
+        CompositionLocalProvider(LocalConfiguracionMapa provides mapaVisual) {
+            MarcoNavegacion(pantalla, navegador::seleccionar, contenido = contenidoPantalla)
         }
         confirmarBaja?.let { cuenta ->
             ConfirmarBajaCuenta(
