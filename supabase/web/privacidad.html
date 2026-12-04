@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action https://eliminar-cuenta.example.invalid/functions/v1/eliminar-cuenta">
+  <title>Ruvi — Privacidad y eliminación de cuenta</title>
+  <style>
+    body { font: 1rem/1.6 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1.25rem; color-scheme: light dark; }
+    label, input:not([type=checkbox]) { display: block; }
+    input, button { font: inherit; }
+    input:not([type=checkbox]), button { min-height: 2.75rem; margin: .25rem 0 1rem; }
+    input:not([type=checkbox]) { width: min(100%, 24rem); box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacidad en Ruvi</h1>
+    <p>Ruvi es un proyecto de Jean Pierre para compartir información de transporte público en Ica, Perú.</p>
+    <p><a href="#eliminar-cuenta">Eliminar mi cuenta y mis datos de Ruvi</a></p>
+    <h2>Qué datos usa Ruvi</h2>
+    <p>Puedes consultar y grabar recorridos sin cuenta. Durante una grabación, Ruvi usa el GPS,
+      incluso con la pantalla apagada. Los puntos con hora y precisión se guardan en el teléfono.
+      Al publicar se envía el recorrido y su duración, sin la hora ni la precisión de cada punto.
+      El mapa muestra los recorridos y las fotos publicadas. Ruvi retira los metadatos de las fotos
+      que prepara para subir, pero los datos visibles en una foto pueden quedar expuestos.</p>
+    <p>Supabase gestiona la cuenta por correo y contraseña y almacena los aportes. El correo y los votos
+      individuales no son públicos. Los reportes y propuestas se comparten con el equipo de moderación.
+      Supabase y OpenFreeMap reciben información técnica de conexión al atender las solicitudes.</p>
+    <h2 id="eliminar-cuenta">Eliminar mi cuenta y mis datos</h2>
+    <p>La baja es permanente y elimina tu cuenta, recorridos, fotos, votos y solicitudes de Ruvi.
+      El catálogo, el registro de recorridos retirados y las decisiones de moderación pueden conservarse
+      sin el vínculo con tu cuenta. Las copias públicas en otros dispositivos se actualizan al
+      conectarse. Si usas esta página, borra los datos de Ruvi desde los ajustes de Android en los
+      teléfonos donde quieras quitar copias locales; ese paso borra también los datos locales de invitado.</p>
+    <p>Usa el mismo correo y la misma contraseña que en Ruvi. No necesitas instalar la app.</p>
+    <form action="https://eliminar-cuenta.example.invalid/functions/v1/eliminar-cuenta" method="post" autocomplete="on">
+      <label for="correo">Correo de tu cuenta</label>
+      <input id="correo" name="correo" type="email" autocomplete="username" maxlength="320" required>
+      <label for="contrasena">Contraseña</label>
+      <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" maxlength="1024" required>
+      <label><input name="confirmar" type="checkbox" value="si" required> Confirmo que quiero eliminar mi cuenta de Ruvi.</label>
+      <button type="submit">Eliminar cuenta</button>
+    </form>
+    <p>Si no puedes acceder a tu cuenta o quieres consultar sobre tus datos,
+      <a href="mailto:CORREO_DE_CONTACTO_PRIVADO">contacta con Ruvi</a>. Nunca envíes tu contraseña por correo.</p>
+    <h2>Términos de uso</h2>
+    <p>La información proviene de la comunidad. Las rutas, tarifas y su vigencia pueden cambiar:
+      confirma la información antes de viajar.</p>
+    <p>Comparte información de transporte público y fotos que tengas derecho a publicar.
+      Evita incluir domicilios particulares, rostros identificables u otros datos personales.
+      Al publicar permites que Ruvi muestre el aporte en el mapa y lo ajuste al organizar el
+      catálogo. Ruvi puede retirar contenido y reunir líneas duplicadas.</p>
+  </main>
+</body>
+</html>

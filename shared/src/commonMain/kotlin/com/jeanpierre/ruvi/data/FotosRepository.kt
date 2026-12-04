@@ -76,6 +76,8 @@ class FotosRepository internal constructor(
 
     internal fun recuperar() { q.recuperarFotos() }
 
+    internal suspend fun limpiarBaja(limpiar: suspend () -> Unit) = operaciones.withLock { limpiar() }
+
     internal fun observarCola(cuenta: String) =
         q.proximaFotoLocal(cuenta, MAXIMO_INTENTOS_SYNC).observarCambios()
 

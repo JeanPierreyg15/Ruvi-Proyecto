@@ -33,13 +33,16 @@ class RuviApp : Application() {
         url = BuildConfig.SUPABASE_URL,
         claveAnon = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     )
-    private val supabase by lazy { RepositoriosSupabase(configuracionSupabase, db, BuildConfig.DEBUG) }
+    private val imagenes by lazy { ImagenesFotoAndroid(this) }
+    private val supabase by lazy {
+        RepositoriosSupabase(configuracionSupabase, db, BuildConfig.DEBUG, imagenes::limpiarMiniaturas)
+    }
     val votos get() = supabase.votos
     val moderacion get() = supabase.moderacion
     val authRepository get() = supabase.auth
     val sincronizacion get() = supabase.sincronizacion
     val fotos by lazy {
-        ServiciosFotos(supabase.fotos, CapturaFotoAndroid(), ProcesadorFotoAndroid(this), ImagenesFotoAndroid(this))
+        ServiciosFotos(supabase.fotos, CapturaFotoAndroid(), ProcesadorFotoAndroid(this), imagenes)
     }
     val sincronizador by lazy {
         val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)

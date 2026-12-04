@@ -20,12 +20,41 @@ El proyecto de Supabase ya debe existir. Para estos pasos solo necesitas el Dash
    | 8 | [`20261202000100_fotos_linea.sql`](migrations/20261202000100_fotos_linea.sql) | Bucket de las fotos, catálogo y cupos por línea y usuario. Si ya aplicaste hasta la 7, ejecuta solo la 8 para B5. |
    | 9 | [`20261203000100_vigencia_lineas.sql`](migrations/20261203000100_vigencia_lineas.sql) | Voto privado por cuenta y línea, agregados públicos y trazas por línea. Si ya aplicaste hasta la 8, ejecuta solo la 9 para C1. |
    | 10 | [`20261203000200_moderacion.sql`](migrations/20261203000200_moderacion.sql) | Reportes, propuestas de fusión y auditoría privada. Si ya aplicaste hasta la 9, ejecuta solo la 10 para C2. |
+   | 11 | [`20261203000300_baja_cuenta.sql`](migrations/20261203000300_baja_cuenta.sql) | Baja de cuenta, comprobantes sin identificación y bloqueo de nuevas subidas de fotos durante la baja. Si ya aplicaste la 10, ejecuta solo la 11 para C3. |
 
 4. Opcional en desarrollo: ejecuta [`seed.sql`](seed.sql) de la misma forma. Agrega dos líneas y dos recorridos **ficticios** en Ica. El seed se puede repetir sin duplicar esas filas. Los ejemplos no tienen dueño y solo se editan como administrador.
 
 Si el primer archivo indica que PostGIS existe en otro esquema, no lo desinstales: puede tener dependencias. Consulta la [guía de PostGIS de Supabase](https://supabase.com/docs/guides/database/extensions/postgis#moving-postgis-to-a-different-schema) antes de seguir. Si las tablas de Ruvi ya existen, revisa el historial antes de ejecutar: las migraciones no sobrescriben tablas.
 
 El SQL Editor no registra estos archivos en el historial de la CLI. Si más adelante administras este mismo proyecto con `supabase db push`, registra primero las versiones aplicadas con [`supabase migration repair`](https://supabase.com/docs/reference/cli/supabase-migration-repair).
+
+## C3: activar y comprobar la baja de cuenta
+
+1. Aplica la migración 11 en un proyecto de pruebas. Despliega `eliminar-cuenta` desde la raíz:
+   `supabase functions deploy eliminar-cuenta --project-ref <referencia> --no-verify-jwt`.
+   El formulario público no tiene sesión; la función verifica las credenciales directamente con Auth
+   antes de usar la clave de servidor suministrada por Supabase. No añadas esa clave a la app o al sitio.
+2. Publica una copia de [`web/privacidad.html`](web/privacidad.html) en un sitio HTTPS. En la copia,
+   reemplaza las dos apariciones de `https://eliminar-cuenta.example.invalid/functions/v1/eliminar-cuenta`
+   por la URL HTTPS de la función desplegada y
+   `CORREO_DE_CONTACTO_PRIVADO` por un buzón atendido por el responsable de Ruvi. Verifica las políticas
+   de retención del proyecto (copias de seguridad y registros del proveedor) e incorpora los plazos que
+   apliquen a los avisos antes de distribuir la app. Usa la página como URL de privacidad y
+   su ancla `#eliminar-cuenta` para la solicitud de baja de la ficha de Google Play.
+3. Con dos cuentas **desechables**, publica recorridos, fotos, votos y reportes. En el emulador,
+   desde **Ajustes → Cuenta → Eliminar cuenta**, prueba Cancelar, una contraseña incorrecta y modo avión.
+   Confirma luego con la contraseña válida. Comprueba el modo invitado, que la cuenta y sus aportes
+   ya no estén en Supabase, que la URL pública de la foto no se pueda consultar tras expirar su caché
+   y que la otra cuenta y los recorridos que aportó a la misma línea se conserven. En su mapa, pulsa
+   **Actualizar mapa** para comprobar que el registro de borrados quita la traza retirada.
+4. Repite con el formulario web desde un navegador sin sesión y con otra cuenta desechable.
+
+La baja conserva las líneas comunitarias sin autor, quita los votos de la cuenta de los archivos de
+fusión y marca los UUID de sus recorridos borrados para que desaparezcan de las cachés. Storage se
+limpia mediante su API antes de retirar Auth. Si hay un fallo en ese paso, vuelve a confirmar con
+la misma cuenta para continuar; sus nuevas subidas de fotos ya estarán bloqueadas. Si el servidor
+completó la baja pero Android perdió la respuesta, Ruvi usa un comprobante aleatorio para terminar
+de limpiar los datos locales al volver a conectarse, sin guardar la contraseña.
 
 ## Verificar RLS y los datos
 

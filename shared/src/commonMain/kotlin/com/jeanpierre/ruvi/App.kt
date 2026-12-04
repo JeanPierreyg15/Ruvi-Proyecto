@@ -13,6 +13,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,10 +28,12 @@ import com.jeanpierre.ruvi.data.visiblesPara
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.EstadoSesion
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.domain.SincronizacionRepository
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.AjustarContrasteBarras
 import com.jeanpierre.ruvi.ui.BienvenidaGrabacion
+import com.jeanpierre.ruvi.ui.ConfirmarBajaCuenta
 import com.jeanpierre.ruvi.ui.DetalleRuta
 import com.jeanpierre.ruvi.ui.DetalleLinea
 import com.jeanpierre.ruvi.ui.FormularioRuta
@@ -56,6 +59,7 @@ import com.jeanpierre.ruvi.util.sugerirLinea
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -111,6 +115,13 @@ fun App(
         val remotas by repositorio.rutasRemotas.collectAsState(initial = emptyList())
         val vigencias by votos.vigencias.collectAsState(initial = emptyMap())
         var avisoCuenta by rememberSaveable { mutableStateOf<String?>(null) }
+        var confirmarBaja by remember { mutableStateOf<EstadoSesion.Autenticada?>(null) }
+        var eliminandoCuenta by remember { mutableStateOf(false) }
+        var errorBaja by remember { mutableStateOf<String?>(null) }
+        val alcanceCuenta = rememberCoroutineScope()
+        LaunchedEffect(auth, desconectado, sesion) {
+            if (!desconectado && sesion != EstadoSesion.Cargando) auth.recuperarBajas()
+        }
 
         fun reintentar(id: String) {
             val usuario = cuentaLocal ?: return
@@ -334,6 +345,22 @@ fun App(
                         hayRutasSinSubir = rutasVisibles.any { it.pendiente && !it.borradoPendiente },
                         onIniciarSesion = { solicitarAccion(MotivoAcceso.CUENTA) },
                         onCerrarSesion = auth::cerrarSesion,
+                        onEliminarCuenta = when (val activa = sesion) {
+                            is EstadoSesion.Autenticada -> ({
+                                if (activa.correo == null || activa.usuarioId == null) {
+                                    avisoCuenta = "Vuelve a iniciar sesión para eliminar tu cuenta."
+                                } else if (grabador.grabando || grabador.pendiente != null) {
+                                    avisoCuenta = "Termina tu grabación y guarda o descarta el recorrido antes de eliminar tu cuenta."
+                                } else {
+                                    errorBaja = null
+                                    confirmarBaja = activa
+                                }
+                            })
+                            is EstadoSesion.NoVerificada -> ({
+                                avisoCuenta = "Conéctate a internet para verificar tu sesión antes de eliminar tu cuenta."
+                            })
+                            else -> null
+                        },
                         onSolicitudes = cuentaLocal?.let { { navegador.ir(Pantalla.Solicitudes) } },
                         onRevision = if (esAdmin) ({ navegador.ir(Pantalla.RevisionModeracion) }) else null,
                         onCambiarTema = { nuevo ->
@@ -355,6 +382,32 @@ fun App(
                     onVolver = { navegador.atras() }
                 )
             }
+        }
+        confirmarBaja?.let { cuenta ->
+            ConfirmarBajaCuenta(
+                correo = checkNotNull(cuenta.correo),
+                desconectado = desconectado,
+                eliminando = eliminandoCuenta,
+                error = errorBaja,
+                onCancelar = { confirmarBaja = null },
+                onConfirmar = { contrasena ->
+                    eliminandoCuenta = true
+                    errorBaja = null
+                    alcanceCuenta.launch {
+                        try {
+                            val resultado = auth.eliminarCuenta(checkNotNull(cuenta.usuarioId), cuenta.correo, contrasena)
+                            if (resultado == ResultadoAuth.Exito) {
+                                confirmarBaja = null
+                                avisoCuenta = "Se eliminó tu cuenta. Puedes seguir usando Ruvi como invitado."
+                            } else {
+                                errorBaja = (resultado as? ResultadoAuth.Error)?.mensaje
+                            }
+                        } finally {
+                            eliminandoCuenta = false
+                        }
+                    }
+                }
+            )
         }
         avisoCuenta?.let { aviso ->
             AlertDialog(

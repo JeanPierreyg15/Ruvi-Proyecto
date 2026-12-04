@@ -22,6 +22,10 @@ class ColaModeracionAndroidTest : ColaModeracionTest() {
     override fun crearDriver() = crearSqliteDePrueba()
 }
 
+class BajaCuentaAndroidTest : BajaCuentaTest() {
+    override fun crearDriver() = crearSqliteDePrueba()
+}
+
 private fun crearSqliteDePrueba() = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).apply {
     execute(null, "PRAGMA foreign_keys = ON", 0)
 }

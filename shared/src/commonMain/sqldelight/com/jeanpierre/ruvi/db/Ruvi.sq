@@ -295,6 +295,42 @@ DELETE FROM TrazaRemota WHERE id = ?;
 registrarBorradoTrazaLocal:
 INSERT OR IGNORE INTO BorradoTrazaLocal(id) VALUES (?);
 
+registrarTrazasDeCuentaBorrada:
+INSERT OR IGNORE INTO BorradoTrazaLocal(id)
+SELECT id FROM Traza WHERE usuario_id = :cuenta
+UNION SELECT id FROM TrazaRemota WHERE propia_de = :cuenta;
+
+eliminarTrazasRemotasDeCuenta:
+DELETE FROM TrazaRemota WHERE propia_de = :cuenta
+OR id IN (SELECT id FROM Traza WHERE usuario_id = :cuenta);
+
+eliminarTrazasDeCuenta:
+DELETE FROM Traza WHERE usuario_id = :cuenta;
+
+eliminarFotosLocalesDeCuenta:
+DELETE FROM FotoLocal WHERE usuario_id = :cuenta;
+
+eliminarFotosPublicasDeCuenta:
+DELETE FROM FotoPublica WHERE usuario_id = :cuenta;
+
+eliminarVotosDeCuenta:
+DELETE FROM Voto WHERE usuario_id = :cuenta;
+
+eliminarSolicitudesDeCuenta:
+DELETE FROM ModeracionPendiente WHERE usuario_id = :cuenta;
+
+vaciarVigencias:
+DELETE FROM VigenciaCache;
+
+vaciarZonasDescargadas:
+DELETE FROM ZonaDescargada;
+
+bajasPorComprobar:
+SELECT clave, valor FROM Preferencia WHERE clave GLOB 'baja_cuenta:*';
+
+eliminarPreferencia:
+DELETE FROM Preferencia WHERE clave = :clave;
+
 eliminarLocalPublicado:
 DELETE FROM Traza WHERE id = :id AND (estado_sync = 'sincronizado' OR EXISTS (
     SELECT 1 FROM SincronizacionTraza WHERE traza_id = :id AND puede_estar_en_nube = 1

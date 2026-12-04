@@ -18,15 +18,40 @@ import io.github.jan.supabase.logging.LogLevel
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.Storage
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
-class RepositoriosSupabase(configuracion: ConfiguracionSupabase, db: RuviDatabase, depuracion: Boolean = false) {
+class RepositoriosSupabase(
+    configuracion: ConfiguracionSupabase,
+    db: RuviDatabase,
+    depuracion: Boolean = false,
+    limpiarMiniaturas: suspend () -> Unit = {}
+) {
     private val cliente = crearClienteSupabase(configuracion)
-    val auth: AuthRepository = cliente?.let { AuthRepositorySupabase(it.auth) } ?: AuthNoConfigurada
     val fotos = FotosRepository(db, cliente?.let(::FuenteFotosSupabase))
+    val auth: AuthRepository = cliente?.let {
+        AuthRepositorySupabase(it, BajaCuentaLocal(db)) { limpiar ->
+            fotos.limpiarBaja {
+                limpiarMiniaturas()
+                limpiar()
+            }
+        }
+    } ?: AuthNoConfigurada
     val votos = VotoRepository(db, cliente?.postgrest?.let(::FuenteVotosSupabase), depuracion)
     val moderacion = ModeracionRepository(db, cliente?.postgrest?.let(::FuenteModeracionSupabase), depuracion)
     val sincronizacion: SincronizacionRepository = SincronizacionRepositorySupabase(
@@ -51,7 +76,13 @@ private fun crearClienteSupabase(configuracion: ConfiguracionSupabase): Supabase
     }
 }
 
-private class AuthRepositorySupabase(private val auth: Auth) : AuthRepository {
+private class AuthRepositorySupabase(
+    private val cliente: SupabaseClient,
+    private val bajas: BajaCuentaLocal,
+    private val limpiarBaja: suspend (() -> Unit) -> Unit
+) : AuthRepository {
+    private val auth = cliente.auth
+    private val bloqueoBajas = Mutex()
     override val sesion = auth.sessionStatus.map { estado ->
         when (estado) {
             SessionStatus.Initializing -> EstadoSesion.Cargando
@@ -100,6 +131,62 @@ private class AuthRepositorySupabase(private val auth: Auth) : AuthRepository {
         ResultadoAuth.Exito
     }
 
+    override suspend fun eliminarCuenta(cuenta: String, correo: String, contrasena: String): ResultadoAuth =
+        bloqueoBajas.withLock {
+            ejecutar("No se pudo confirmar la eliminación de la cuenta.") {
+                if (auth.currentUserOrNull()?.id != cuenta) {
+                    return@ejecutar ResultadoAuth.Error("Vuelve a iniciar sesión para eliminar tu cuenta.")
+                }
+                val comprobante = withContext(Dispatchers.IO) { bajas.preparar(cuenta) }
+                val respuesta = cliente.httpClient.request("${cliente.supabaseHttpUrl}/functions/v1/eliminar-cuenta") {
+                    method = HttpMethod.Post
+                    contentType(ContentType.Application.Json)
+                    setBody(buildJsonObject {
+                        put("cuenta", cuenta)
+                        put("correo", correo)
+                        put("contrasena", contrasena)
+                        put("comprobante", comprobante)
+                    }.toString())
+                }
+                if (respuesta.status == HttpStatusCode.OK || bajaConfirmada(comprobante)) {
+                    confirmarBaja(cuenta)
+                    ResultadoAuth.Exito
+                } else when (respuesta.status) {
+                    HttpStatusCode.Unauthorized -> ResultadoAuth.Error("La contraseña no es correcta.")
+                    HttpStatusCode.TooManyRequests -> ResultadoAuth.Error("Espera un momento y vuelve a intentarlo.")
+                    else -> ResultadoAuth.Error("No se pudo confirmar la baja. Vuelve a intentarlo.")
+                }
+            }
+        }
+
+    override suspend fun recuperarBajas() {
+        bloqueoBajas.withLock {
+            ejecutar("No se pudo comprobar la baja.") {
+                val pendientes = withContext(Dispatchers.IO) { bajas.pendientes() }
+                for ((cuenta, comprobante) in pendientes) {
+                    if (bajaConfirmada(comprobante)) confirmarBaja(cuenta)
+                }
+                ResultadoAuth.Exito
+            }
+        }
+    }
+
+    private suspend fun bajaConfirmada(comprobante: String): Boolean {
+        // La recuperación funciona también cuando el JWT de la cuenta eliminada ya caducó.
+        val respuesta = cliente.httpClient.request("${cliente.supabaseHttpUrl}/rest/v1/rpc/baja_cuenta_confirmada") {
+            method = HttpMethod.Post
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("p_comprobante", comprobante) }.toString())
+        }
+        return respuesta.status == HttpStatusCode.OK && respuesta.bodyAsText().toBooleanStrict()
+    }
+
+    private suspend fun confirmarBaja(cuenta: String) = withContext(NonCancellable + Dispatchers.IO) {
+        val usuarioGuardado = auth.sessionManager.loadSessionOrNull()?.user?.id
+        if ((auth.currentUserOrNull()?.id ?: usuarioGuardado) == cuenta) auth.clearSession()
+        limpiarBaja { bajas.confirmar(cuenta) }
+    }
+
     private suspend fun ejecutar(fallo: String, operacion: suspend () -> ResultadoAuth): ResultadoAuth =
         try {
             operacion()
@@ -134,4 +221,5 @@ private object AuthNoConfigurada : AuthRepository {
     override suspend fun registrarse(correo: String, contrasena: String) = error
     override suspend fun iniciarSesion(correo: String, contrasena: String) = error
     override suspend fun cerrarSesion() = error
+    override suspend fun eliminarCuenta(cuenta: String, correo: String, contrasena: String) = error
 }

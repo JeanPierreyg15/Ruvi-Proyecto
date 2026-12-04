@@ -40,7 +40,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 | GPS | `FusedLocationProviderClient` (Play Services 21.3.0) en `androidMain` | En uso |
 | Segundo plano | Servicio en primer plano (`GrabacionService`) | En uso |
 | Mapa | MapLibre Compose (`org.maplibre.compose`) + estilos de OpenFreeMap | En uso |
-| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Fase B probada; C1 y C2 implementadas en Android, pendientes de verificación en el proyecto alojado |
+| Backend | Supabase (PostgreSQL + PostGIS + Auth) | Fase B, C1 y C2 verificadas en el proyecto alojado; C3 implementada y verificada en local |
 | Inyección de dependencias | Koin | Pendiente (hoy se usa `RuviApp` como contenedor manual) |
 | Navegación | `Navegador` propio y barra Material 3 (`ui/MarcoNavegacion.kt`) | Pestañas Mapa, Mis rutas y Ajustes |
 
@@ -157,7 +157,7 @@ Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conec
 
 ## 6. Tareas, en orden
 
-Las fases A, U y B están terminadas y probadas por el autor; la última migración confirmada en Supabase es la 8. C1 y C2 están implementadas; si falta la 9, aplícala antes de la 10. Queda la prueba de participación y moderación con dos cuentas en el proyecto alojado. Pausa obligatoria antes de C3.
+Las fases A, U y B están terminadas y probadas por el autor. Las migraciones 9 y 10 y los flujos de C1 y C2 con dos cuentas están verificados en el proyecto alojado. C3 está implementada; queda desplegarla y probar la baja contra el proyecto alojado.
 
 ### Fase A: MVP local (completada)
 
@@ -244,17 +244,19 @@ En Supabase ya se aplicó [`20261202000100_fotos_linea.sql`](supabase/migrations
 
 **C1. Votos de vigencia y detalle de línea (implementados en Android).** El voto se guarda por cuenta y línea y se sincroniza cuando vuelve la conexión con esa misma cuenta. El servidor permite un cambio efectivo cada tres segundos y calcula los estados con los últimos 90 días. Solo se lee el voto propio; la RPC pública devuelve agregados. El detalle conserva las fotos, muestra recorridos por sentido y el voto actual. En el mapa, las líneas dudosas tienen trazos discontinuos y se pueden ocultar.
 
-Aplica solo [`20261203000100_vigencia_lineas.sql`](supabase/migrations/20261203000100_vigencia_lineas.sql) en el SQL Editor. La actualización local `5.sqm` es automática al instalar encima de B5. Las comprobaciones con dos cuentas están en [`supabase/README.md`](supabase/README.md#prueba-con-dos-cuentas).
+La migración [`20261203000100_vigencia_lineas.sql`](supabase/migrations/20261203000100_vigencia_lineas.sql) (9) está aplicada y verificada en Supabase alojado. La actualización local `5.sqm` es automática al instalar encima de B5. Las comprobaciones con dos cuentas están en [`supabase/README.md`](supabase/README.md#prueba-con-dos-cuentas).
 
-**Verificación de C1:** compilación Android y 60 pruebas de host aprobadas. En PostgreSQL local se comprobaron la lectura privada, los agregados públicos, el límite de frecuencia y la exclusión de votos con más de 90 días.
+**Verificación de C1:** compilación Android y 60 pruebas de host aprobadas. En PostgreSQL local se comprobaron la lectura privada, los agregados públicos, el límite de frecuencia y la exclusión de votos con más de 90 días. El flujo de votos con dos cuentas se verificó en el emulador `Medium Phone API 37.0` contra Supabase alojado.
 
 **C2. Reportes y fusión de duplicados (implementados en Android).** Desde el detalle se pueden reportar líneas, recorridos y fotos ajenas, y proponer una fusión comparando ambas trazas. La cola por cuenta conserva los envíos sin conexión. El servidor limita a cinco solicitudes nuevas por día UTC. La revisión en Ajustes es de solo lectura y el servidor verifica `es_admin`. Las fusiones se aprueban desde el SQL Editor: conservan los archivos de fotos, mueven las trazas y mantienen un voto activo por cuenta, archivando el desplazado.
 
-Aplica [`20261203000200_moderacion.sql`](supabase/migrations/20261203000200_moderacion.sql) después de la migración 9. SQLite aplica `6.sqm` automáticamente. [`supabase/README.md`](supabase/README.md#c2-reportes-y-fusión-de-duplicados) documenta cómo nombrar al administrador, resolver solicitudes y comprobar permisos y reasignaciones con dos cuentas.
+La migración [`20261203000200_moderacion.sql`](supabase/migrations/20261203000200_moderacion.sql) (10) está aplicada y verificada en Supabase alojado. SQLite aplica `6.sqm` automáticamente. [`supabase/README.md`](supabase/README.md#c2-reportes-y-fusión-de-duplicados) documenta cómo nombrar al administrador, resolver solicitudes y comprobar permisos y reasignaciones con dos cuentas.
 
-**Verificación de C2:** compilación Android y 64 pruebas de host aprobadas. En PostgreSQL/PostGIS local se comprobaron el cupo, los reenvíos, la privacidad, el permiso de administración y la fusión con auditoría. Queda verificar el flujo en el emulador contra Supabase alojado.
+**Verificación de C2:** compilación Android y 64 pruebas de host aprobadas. En PostgreSQL/PostGIS local se comprobaron el cupo, los reenvíos, la privacidad, el permiso de administración y la fusión con auditoría. Los reportes, las propuestas de fusión y su aprobación administrativa se verificaron con dos cuentas en el emulador `Medium Phone API 37.0` contra Supabase alojado.
 
-**C3. Cuenta, privacidad y legal:** pendiente de «continúa con C3».
+**C3. Cuenta, privacidad y legal (implementada en Android).** «Eliminar cuenta» en Ajustes pide confirmar con la contraseña. La baja quita los datos de la cuenta, incluidas las fotos en Storage, y conserva el catálogo comunitario y los borrados públicos sin autoría. Android quita los aportes locales de la cuenta; un comprobante sin identificación permite terminar esa limpieza si se pierde la respuesta. La política y los términos se pueden leer sin conexión desde Ajustes y Acceso.
+
+**Verificación de C3:** compilación Android y 66 pruebas de host aprobadas. En PostgreSQL/PostGIS local se comprobó el borrado, la conservación de los datos de una segunda cuenta y los permisos. Queda aplicar la migración 11, desplegar la función y publicar el [formulario externo de baja](supabase/web/privacidad.html) con un contacto atendido, según [`supabase/README.md`](supabase/README.md#c3-activar-y-comprobar-la-baja-de-cuenta); después, repetir la prueba con cuentas desechables en el proyecto alojado.
 
 ### Fase D: offline y datos reales
 

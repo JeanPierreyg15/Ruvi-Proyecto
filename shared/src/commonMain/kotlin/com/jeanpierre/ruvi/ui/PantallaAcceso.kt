@@ -170,6 +170,8 @@ internal fun PantallaAcceso(
                 enabled = !enviando,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(alternativa)
             ) { Text(alternativa) }
+            if (registro) Text("Antes de crear una cuenta, puedes consultar la Política de privacidad y los Términos de uso.")
+            EnlacesLegales()
         }
     }
 }

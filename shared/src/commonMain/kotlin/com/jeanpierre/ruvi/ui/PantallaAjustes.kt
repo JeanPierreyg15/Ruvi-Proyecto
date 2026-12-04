@@ -49,6 +49,7 @@ fun PantallaAjustes(
     hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
+    onEliminarCuenta: (() -> Unit)?,
     onSolicitudes: (() -> Unit)?,
     onRevision: (() -> Unit)?,
     onCambiarTema: (Tema) -> Unit,
@@ -61,7 +62,8 @@ fun PantallaAjustes(
                 .padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion, onSolicitudes)
+            SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion, onEliminarCuenta, onSolicitudes)
+            SeccionAjustes("Privacidad y términos") { EnlacesLegales() }
             if (onRevision != null) {
                 SeccionAjustes("Moderación") {
                     TextButton(onClick = onRevision, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -110,6 +112,7 @@ private fun SeccionCuenta(
     hayRutasSinSubir: Boolean,
     onIniciarSesion: () -> Unit,
     onCerrarSesion: suspend () -> ResultadoAuth,
+    onEliminarCuenta: (() -> Unit)?,
     onSolicitudes: (() -> Unit)?
 ) {
     val alcance = rememberCoroutineScope()
@@ -155,6 +158,13 @@ private fun SeccionCuenta(
                 enabled = !cerrando,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(etiqueta)
             ) { Text(etiqueta) }
+            if (onEliminarCuenta != null) {
+                TextButton(
+                    onClick = onEliminarCuenta,
+                    enabled = !cerrando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Eliminar cuenta", color = MaterialTheme.colorScheme.error) }
+            }
         }
         error?.let {
             Text(

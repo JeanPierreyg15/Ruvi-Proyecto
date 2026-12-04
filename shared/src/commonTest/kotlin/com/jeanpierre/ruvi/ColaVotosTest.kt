@@ -205,6 +205,7 @@ abstract class ColaVotosTest {
         override suspend fun registrarse(correo: String, contrasena: String) = error("No aplica")
         override suspend fun iniciarSesion(correo: String, contrasena: String) = error("No aplica")
         override suspend fun cerrarSesion() = error("No aplica")
+        override suspend fun eliminarCuenta(cuenta: String, correo: String, contrasena: String) = error("No aplica")
     }
 
     private class RedVoto : Conectividad {

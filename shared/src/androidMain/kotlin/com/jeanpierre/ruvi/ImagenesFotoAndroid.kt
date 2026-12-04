@@ -17,13 +17,21 @@ import kotlin.uuid.Uuid
 class ImagenesFotoAndroid(contexto: Context) : ImagenesFoto {
     private val directorio = File(contexto.cacheDir, "fotos-lineas")
     private val bloqueo = Mutex()
+    private var revisionCache = 0L
 
     override suspend fun miniatura(jpeg: ByteArray) = withContext(Dispatchers.IO) { decodificar(jpeg) }
 
+    suspend fun limpiarMiniaturas(): Unit = withContext(Dispatchers.IO) {
+        bloqueo.withLock {
+            revisionCache++
+            check(directorio.deleteRecursively())
+        }
+    }
+
     override suspend fun miniaturaEnCache(id: String, cargar: suspend () -> ByteArray?) = withContext(Dispatchers.IO) {
         val archivo = File(directorio, "${Uuid.parse(id)}.jpg")
-        val jpeg = bloqueo.withLock {
-            if (archivo.isFile) {
+        val (revision, jpeg) = bloqueo.withLock {
+            revisionCache to if (archivo.isFile) {
                 archivo.setLastModified(System.currentTimeMillis())
                 try { archivo.readBytes() } catch (_: IOException) { null }
             } else null
@@ -32,6 +40,7 @@ class ImagenesFotoAndroid(contexto: Context) : ImagenesFoto {
         val descargada = cargar() ?: return@withContext null
         val imagen = decodificar(descargada) ?: return@withContext null
         bloqueo.withLock {
+            if (revision != revisionCache) return@withContext null
             directorio.mkdirs()
             val atomico = AtomicFile(archivo)
             try {

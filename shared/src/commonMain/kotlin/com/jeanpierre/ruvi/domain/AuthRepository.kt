@@ -8,6 +8,8 @@ interface AuthRepository {
     suspend fun registrarse(correo: String, contrasena: String): ResultadoAuth
     suspend fun iniciarSesion(correo: String, contrasena: String): ResultadoAuth
     suspend fun cerrarSesion(): ResultadoAuth
+    suspend fun eliminarCuenta(cuenta: String, correo: String, contrasena: String): ResultadoAuth
+    suspend fun recuperarBajas() = Unit
 }
 
 sealed interface EstadoSesion {
