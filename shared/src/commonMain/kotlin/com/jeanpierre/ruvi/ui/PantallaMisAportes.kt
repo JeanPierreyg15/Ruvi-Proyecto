@@ -18,11 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,11 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.data.RutaResumen
 import com.jeanpierre.ruvi.ui.tema.Espacio
 import com.jeanpierre.ruvi.ui.tema.IconoTransporte
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.formatoDistancia
 
@@ -57,7 +58,7 @@ fun PantallaMisAportes(
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(Espacio.normal),
-            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
+            verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
             val pendientes = rutas.count { it.pendiente }
             if (pendientes > 0) {
@@ -68,18 +69,14 @@ fun PantallaMisAportes(
                         desconectado -> "$cantidad. Sin conexión."
                         else -> "$cantidad de sincronizar."
                     }
-                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Text(mensaje, Modifier.fillMaxWidth().padding(Espacio.corto))
-                    }
+                    BannerRuvi(mensaje, IconosRuvi.Actualizar)
                 }
             }
             if (hayPendientesDeOtraCuenta) {
                 item {
-                    Text(
+                    BannerRuvi(
                         "Hay cambios pendientes de otra cuenta. Inicia sesión con esa cuenta para verlos.",
-                        Modifier.fillMaxWidth().padding(Espacio.corto),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        IconosRuvi.Informacion
                     )
                 }
             }
@@ -90,16 +87,17 @@ fun PantallaMisAportes(
                         shape = MaterialTheme.shapes.large
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(Espacio.amplio),
+                            Modifier.fillMaxWidth().padding(Espacio.normal),
                             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
                         ) {
+                            Icon(IconosRuvi.Ruta, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
                             Text("Aún no tienes rutas", style = MaterialTheme.typography.headlineSmall)
                             Text("Tus recorridos guardados aparecerán aquí. Puedes grabar incluso sin internet.")
                             Button(
                                 onClick = onGrabar,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                     .descripcionAccion("Grabar mi primera ruta")
-                            ) { Text("Grabar mi primera ruta") }
+                            ) { EtiquetaAccion(IconosRuvi.Grabar, "Grabar mi primera ruta") }
                         }
                     }
                 }
@@ -129,7 +127,7 @@ fun PantallaMisAportes(
                     })
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmarDescarte = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    OutlinedButton(onClick = { confirmarDescarte = null }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Cancelar")
                     }
                 },
@@ -158,68 +156,51 @@ private fun TarjetaAporte(
     OutlinedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .descripcionAccion("Abrir detalle de ${nombreVisible(linea)}")
+            .descripcionAccion("Abrir detalle de ${nombreVisible(linea)}"),
+        shape = MaterialTheme.shapes.large
     ) {
-        Row(
-            Modifier.padding(Espacio.normal),
-            horizontalArrangement = Arrangement.spacedBy(Espacio.normal)
+        Column(
+            Modifier.fillMaxWidth().padding(Espacio.normal),
+            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
         ) {
-            if (tipo != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
+            ) {
                 Surface(shape = MaterialTheme.shapes.medium, color = colores.surfaceContainer) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        IconoTransporte(tipo, tipo.color(oscuro))
+                        if (tipo != null) IconoTransporte(tipo, tipo.color(oscuro))
+                        else Icon(IconosRuvi.Ruta, null, tint = colores.primary)
                     }
+                }
+                Text(nombreVisible(linea), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Icon(IconosRuvi.Chevron, null, tint = colores.primary)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                val metadatos = listOf(
+                    tipo?.etiqueta ?: linea.tipo, tarifaVisible(linea.tarifa), formatoDistancia(traza.distanciaM),
+                    fechaRuta(traza.grabadaEn, corta = true)
+                ) + listOfNotNull(traza.sentido?.etiqueta)
+                metadatos.forEach { texto ->
+                    Text(texto, color = colores.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Espacio.minimo)
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = if (traza.estadoSync == "sincronizado") colores.primaryContainer else colores.secondaryContainer,
+                contentColor = if (traza.estadoSync == "sincronizado") colores.onPrimaryContainer else colores.onSecondaryContainer
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Espacio.corto)
-                ) {
-                    Text(
-                        nombreVisible(linea),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "›",
-                        modifier = Modifier.clearAndSetSemantics {},
-                        color = colores.primary,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
-                    Text(tipo?.etiqueta ?: linea.tipo, color = tipo?.color(oscuro) ?: colores.onSurface)
-                    Text(tarifaVisible(linea.tarifa))
-                    Text(formatoDistancia(traza.distanciaM))
-                    traza.sentido?.let { Text(it.etiqueta) }
-                }
-                Text(fechaRuta(traza.grabadaEn, corta = true), color = colores.onSurfaceVariant)
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = colores.secondaryContainer,
-                    contentColor = colores.onSecondaryContainer
-                ) {
-                    Text(
-                        estadoVisible(ruta),
-                        Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-                TextButton(onClick = onVerLinea, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver línea y votar") }
-                if (onReintentar != null) {
-                    TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Reintentar")
-                    }
-                }
-                if (onDescartar != null) {
-                    ruta.ultimoError?.let { Text(it, color = colores.error, style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Descartar")
-                    }
+                Text(
+                    estadoVisible(ruta), Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            AccionTonal("Ver línea y votar", IconosRuvi.Vigente, onVerLinea)
+            if (onReintentar != null) AccionTonal("Reintentar", IconosRuvi.Actualizar, onReintentar)
+            if (onDescartar != null) {
+                ruta.ultimoError?.let { Text(it, color = colores.error, style = MaterialTheme.typography.bodySmall) }
+                OutlinedButton(onClick = onDescartar, modifier = Modifier.heightIn(min = 48.dp)) {
+                    EtiquetaAccion(IconosRuvi.Eliminar, "Descartar")
                 }
             }
         }

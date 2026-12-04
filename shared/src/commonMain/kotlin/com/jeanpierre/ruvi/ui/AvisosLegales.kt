@@ -2,14 +2,13 @@ package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 
 private enum class DocumentoLegal(val titulo: String, val secciones: List<Pair<String, String>>) {
     PRIVACIDAD("Política de privacidad", listOf(
@@ -57,10 +57,10 @@ private enum class DocumentoLegal(val titulo: String, val secciones: List<Pair<S
 internal fun EnlacesLegales() {
     var documento by rememberSaveable { mutableStateOf<DocumentoLegal?>(null) }
     DocumentoLegal.entries.forEach { opcion ->
-        TextButton(
-            onClick = { documento = opcion },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text(opcion.titulo) }
+        FilaAjuste(
+            opcion.titulo, if (opcion == DocumentoLegal.PRIVACIDAD) IconosRuvi.Privacidad else IconosRuvi.Solicitudes,
+            onClick = { documento = opcion }
+        )
     }
     documento?.let { actual ->
         val enlaces = LocalUriHandler.current
@@ -77,14 +77,14 @@ internal fun EnlacesLegales() {
                         Text(contenido)
                     }
                     if (actual == DocumentoLegal.PRIVACIDAD) {
-                        TextButton(onClick = {
+                        FilaAjuste("Perfil de Jean Pierre", IconosRuvi.Usuario, onClick = {
                             enlaces.openUri("https://github.com/JeanPierreyg15")
-                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Perfil de Jean Pierre") }
+                        })
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { documento = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { documento = null }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Cerrar")
                 }
             }

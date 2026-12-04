@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 votos = app.votos,
                 moderacion = app.moderacion,
                 fotos = app.fotos,
+                mapaSinConexion = app.mapaSinConexion,
                 onRevisarSincronizacion = app.sincronizador::solicitarRevision,
                 navegador = app.navegador,
                 onIniciar = { launcher.launch(permisosNecesarios()) },

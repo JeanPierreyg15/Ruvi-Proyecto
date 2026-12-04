@@ -1,6 +1,7 @@
 package com.jeanpierre.ruvi.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -17,10 +19,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -37,9 +41,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.EstadoSesion
+import com.jeanpierre.ruvi.domain.MapaSinConexion
 import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.domain.Tema
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import kotlinx.coroutines.launch
 
 @Composable
@@ -53,7 +59,8 @@ fun PantallaAjustes(
     onSolicitudes: (() -> Unit)?,
     onRevision: (() -> Unit)?,
     onCambiarTema: (Tema) -> Unit,
-    onAbrirAjustesBateria: () -> Unit
+    onAbrirAjustesBateria: () -> Unit,
+    mapaSinConexion: MapaSinConexion? = null
 ) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         EncabezadoSecundario("Ajustes")
@@ -63,15 +70,13 @@ fun PantallaAjustes(
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
             SeccionCuenta(sesion, hayRutasSinSubir, onIniciarSesion, onCerrarSesion, onEliminarCuenta, onSolicitudes)
-            SeccionAjustes("Privacidad y términos") { EnlacesLegales() }
+            SeccionAjustes("Privacidad y términos", IconosRuvi.Privacidad) { EnlacesLegales() }
             if (onRevision != null) {
-                SeccionAjustes("Moderación") {
-                    TextButton(onClick = onRevision, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Revisar pendientes")
-                    }
+                SeccionAjustes("Moderación", IconosRuvi.Reportar) {
+                    FilaAjuste("Revisar pendientes", IconosRuvi.Solicitudes, onRevision)
                 }
             }
-            SeccionAjustes("Apariencia") {
+            SeccionAjustes("Apariencia", IconosRuvi.Apariencia) {
                 Text("Elige cómo se ven Ruvi y sus mapas.")
                 Column(Modifier.selectableGroup()) {
                     Tema.entries.forEach { opcion ->
@@ -91,16 +96,15 @@ fun PantallaAjustes(
                     }
                 }
             }
-            SeccionAjustes("Batería") {
+            if (mapaSinConexion != null) {
+                SeccionAjustes("Mapa sin conexión", IconosRuvi.Mapa) { ControlesMapaSinConexion(mapaSinConexion) }
+            }
+            SeccionAjustes("Batería", IconosRuvi.Bateria) {
                 Text(
                     "Si tu teléfono interrumpe la grabación con la pantalla apagada, " +
                         "excluye Ruvi de la optimización de batería."
                 )
-                Button(
-                    onClick = onAbrirAjustesBateria,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .descripcionAccion("Abrir ajustes de batería del teléfono")
-                ) { Text("Abrir ajustes de batería") }
+                FilaAjuste("Abrir ajustes de batería", IconosRuvi.Bateria, onAbrirAjustesBateria)
             }
         }
     }
@@ -133,37 +137,39 @@ private fun SeccionCuenta(
             }
         }
     }
-    SeccionAjustes("Cuenta") {
+    val correo = (sesion as? EstadoSesion.Autenticada)?.let { it.correo ?: "Sesión iniciada" }
+    SeccionAjustes("Cuenta", IconosRuvi.Usuario, correo) {
         when (sesion) {
             EstadoSesion.Cargando -> Text("Comprobando la sesión…")
             EstadoSesion.Invitado -> {
                 Text("Usas Ruvi sin cuenta. Tus rutas se guardan en este teléfono.")
                 Button(onClick = onIniciarSesion, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Iniciar sesión")
+                    EtiquetaAccion(IconosRuvi.Entrar, "Iniciar sesión")
                 }
             }
             EstadoSesion.NoConfigurada -> Text("El acceso a la cuenta no está configurado en esta instalación.")
             is EstadoSesion.NoVerificada -> Text("No se pudo verificar la sesión. Revisa tu conexión.")
-            is EstadoSesion.Autenticada -> Text(sesion.correo ?: "Sesión iniciada")
+            is EstadoSesion.Autenticada -> Unit
         }
         if (sesion is EstadoSesion.Autenticada || sesion is EstadoSesion.NoVerificada) {
             if (onSolicitudes != null) {
-                TextButton(onClick = onSolicitudes, modifier = Modifier.heightIn(min = 48.dp)) { Text("Mis solicitudes") }
+                FilaAjuste("Mis solicitudes", IconosRuvi.Solicitudes, onSolicitudes)
             }
             val etiqueta = if (cerrando) "Cerrando sesión…" else "Cerrar sesión"
-            Button(
+            OutlinedButton(
                 onClick = {
                     if (hayRutasSinSubir) confirmarCierre = true else cerrar()
                 },
                 enabled = !cerrando,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(etiqueta)
-            ) { Text(etiqueta) }
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { EtiquetaAccion(IconosRuvi.Salir, etiqueta) }
             if (onEliminarCuenta != null) {
-                TextButton(
+                FilaAjuste(
+                    "Eliminar cuenta", IconosRuvi.Eliminar,
                     onClick = onEliminarCuenta,
                     enabled = !cerrando,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("Eliminar cuenta", color = MaterialTheme.colorScheme.error) }
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
         error?.let {
@@ -179,7 +185,7 @@ private fun SeccionCuenta(
             title = { Text("¿Cerrar sesión?") },
             text = { Text("Tus rutas sin subir quedarán guardadas en este teléfono hasta que vuelvas a iniciar sesión con esta cuenta.") },
             dismissButton = {
-                TextButton(onClick = { confirmarCierre = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { confirmarCierre = false }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Cancelar")
                 }
             },
@@ -191,18 +197,32 @@ private fun SeccionCuenta(
 }
 
 @Composable
-private fun SeccionAjustes(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-        Column(
-            Modifier.padding(Espacio.normal),
-            verticalArrangement = Arrangement.spacedBy(Espacio.corto)
+private fun SeccionAjustes(
+    titulo: String,
+    icono: ImageVector,
+    subtitulo: String? = null,
+    contenido: @Composable ColumnScope.() -> Unit
+) {
+    TarjetaRuvi {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                titulo,
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium
-            )
-            contenido()
+            val colores = MaterialTheme.colorScheme
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colores.primaryContainer,
+                contentColor = colores.onPrimaryContainer
+            ) {
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Icon(icono, null)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(titulo, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                subtitulo?.let { Text(it, color = colores.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            }
         }
+        contenido()
     }
 }

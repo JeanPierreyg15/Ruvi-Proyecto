@@ -12,9 +12,11 @@ import com.jeanpierre.ruvi.data.iniciarSincronizacionVotos
 import com.jeanpierre.ruvi.data.iniciarSincronizacionModeracion
 import com.jeanpierre.ruvi.db.RuviDatabase
 import com.jeanpierre.ruvi.domain.Grabador
+import com.jeanpierre.ruvi.domain.MapaSinConexion
 import com.jeanpierre.ruvi.domain.SincronizadorRutas
 import com.jeanpierre.ruvi.ui.Navegador
 import com.jeanpierre.ruvi.ui.ServiciosFotos
+import com.jeanpierre.ruvi.ui.motorMapaDisponible
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +25,14 @@ import kotlinx.coroutines.flow.shareIn
 import com.jeanpierre.ruvi.domain.Conectividad
 
 class RuviApp : Application() {
+    var mapaSinConexion: MapaSinConexion? = null
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        if (motorMapaDisponible()) mapaSinConexion = MapaSinConexionAndroid(this, BuildConfig.VERSION_NAME)
+    }
+
     private val db by lazy { RuviDatabase(DriverFactory(this).crear()) }
     private val borrador by lazy { BorradorRepository(db) }
 
