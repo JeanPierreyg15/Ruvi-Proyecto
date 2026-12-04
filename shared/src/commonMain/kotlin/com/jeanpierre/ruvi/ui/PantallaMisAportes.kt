@@ -106,7 +106,9 @@ fun PantallaMisAportes(
                 val errorPropio = ruta.traza.estadoSync == "error" && cuenta != null && ruta.usuarioId == cuenta
                 TarjetaAporte(
                     ruta, oscuro,
-                    onReintentar = if (errorPropio && !ruta.errorPermanente) ({ onReintentar(ruta.traza.id) }) else null,
+                    onReintentar = if (errorPropio && !ruta.errorPermanente && !ruta.esperaCupo) {
+                        { onReintentar(ruta.traza.id) }
+                    } else null,
                     onDescartar = if (errorPropio && !ruta.borradoPendiente) ({ confirmarDescarte = ruta.traza.id }) else null,
                     onVerLinea = { onVerLinea(ruta.linea.id) },
                     onClick = { onRutaClick(ruta.traza.id) }

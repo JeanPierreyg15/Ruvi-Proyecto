@@ -105,6 +105,7 @@ class MigracionRuviAndroidTest {
             assertEquals(42L, propia.duracion_s)
             assertEquals(1796306400000L, propia.grabada_en)
             assertEquals("cuenta-a", propia.usuario_id)
+            assertEquals(0L, propia.espera_cupo)
             assertNull(rutas.getValue("ruta-invitada").usuario_id)
             val trabajo = consultas.trabajoDeSincronizacion("ruta-propia").executeAsOne()
             assertEquals("cuenta-a", trabajo.usuario_id)

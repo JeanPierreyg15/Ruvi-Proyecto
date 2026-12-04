@@ -30,7 +30,8 @@ data class RutaResumen(
     val borradoPendiente: Boolean,
     val puedeEstarEnNube: Boolean,
     val ultimoError: String?,
-    val errorPermanente: Boolean
+    val errorPermanente: Boolean,
+    val esperaCupo: Boolean = false
 ) {
     val pendiente: Boolean get() = traza.estadoSync != "sincronizado"
 
@@ -95,7 +96,8 @@ class RutaRepository(private val db: RuviDatabase) {
                 borradoPendiente = it.borrar != 0L,
                 puedeEstarEnNube = it.puede_estar_en_nube != 0L,
                 ultimoError = it.ultimo_error,
-                errorPermanente = it.error_permanente != 0L
+                errorPermanente = it.error_permanente != 0L,
+                esperaCupo = it.espera_cupo != 0L
             )
         }
 

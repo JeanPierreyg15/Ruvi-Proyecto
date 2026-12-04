@@ -9,10 +9,12 @@ import com.jeanpierre.ruvi.domain.ZonaMapa
 import com.jeanpierre.ruvi.domain.demoraReintentoMs
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.time.Clock
 
@@ -96,7 +98,17 @@ internal class SincronizacionRepositorySupabase(
             throw cancelacion
         } catch (error: Exception) {
             // No se persiste el cuerpo de la respuesta, que puede contener datos del recorrido.
-            val codigo = (error as? PostgrestRestException)?.code
+            val respuesta = error as? PostgrestRestException
+            val codigo = respuesta?.code
+            if (!trabajo.borrar && codigo == "PT429") {
+                q.aplazarSubidaPorCupo(
+                    "Alcanzaste el límite de subidas por hora. Ruvi reintentará automáticamente.",
+                    reloj.now().toEpochMilliseconds() + demoraCupoSubidaMs(respuesta.details),
+                    if (pudoSubirseAntes) 1 else 0,
+                    trabajo.id
+                )
+                return
+            }
             val permanente = !trabajo.borrar && esRechazoPermanente(codigo)
             val mensaje = when {
                 codigo == "42501" -> "La cuenta no tiene permiso para sincronizar esta ruta."
@@ -152,3 +164,8 @@ internal class SincronizacionRepositorySupabase(
 
 internal fun esRechazoPermanente(codigo: String?): Boolean =
     codigo == "42501" || codigo?.startsWith("22") == true || codigo?.startsWith("23") == true
+
+internal fun demoraCupoSubidaMs(detalle: JsonElement?): Long {
+    val segundos = (detalle as? JsonPrimitive)?.longOrNull
+    return (segundos?.takeIf { it in 1L..3600L } ?: 3600L) * 1_000L
+}

@@ -23,6 +23,22 @@
   - **Verificación:** 66 pruebas de host aprobadas y baja comprobada en PostgreSQL/PostGIS local. En Supabase alojado, el MCP confirmó en modo de solo lectura los objetos de la migración `20261203000300_baja_cuenta.sql` (11) y la Edge Function `eliminar-cuenta` activa. El historial de migraciones que expone el MCP está vacío; la comprobación se hizo contra el catálogo de la base.
   - **Pendiente de validación en el entorno alojado:** Publicar el formulario web de baja y comprobar el flujo completo con cuentas desechables.
 
+### Límites de subida de trazas (verificados en local)
+
+- [`20261204000100_limites_subida_trazas.sql`](supabase/migrations/20261204000100_limites_subida_trazas.sql) conserva la firma de `subir_traza` y `borrar_traza` para los APK instalados. Una subida admite **2–2500 puntos** (Android sigue enviando hasta 2000), **60 km** y **4 horas** como máximo, con margen para un viaje urbano largo. Los roles de la app escriben trazas por RPC; conservan la lectura pública. Las restricciones también se aplican a escrituras administrativas.
+- Cada cuenta puede hacer **12 subidas efectivas en una hora móvil**. El bloqueo transaccional por cuenta serializa el cupo. Un reenvío idéntico no consume cupo; una edición sí. Borrar una traza no consume ni devuelve cupo, y la baja elimina el registro privado de la cuenta. `PT429` incluye los segundos de espera: Android persiste la demora sin gastar un intento, con una hora de respaldo si el dato no es válido. SQLite actualiza con `7.sqm`.
+- **Verificación:** PostgreSQL 19.0/PostGIS 3.7.0 local (PGlite, con esquemas de prueba para Auth y Storage) ejecutó las 12 migraciones y [`supabase/tests/limites_subida_trazas.sql`](supabase/tests/limites_subida_trazas.sql). Se verificaron los bordes, permisos, autoría, reenvíos, expiración, borrado y baja. Las filas válidas del seed se conservaron; con una fila histórica fuera de rango se revirtió toda la migración sin modificarla. En PostgreSQL nativo 18.1 se probó la función de cupo con sesiones concurrentes: la 12.ª operación obtuvo el cupo, la 13.ª esperó y recibió `PT429`, y otra cuenta pudo avanzar durante esa espera. El build Android y **78 pruebas de host** pasaron, incluida la migración SQLite desde B3 y el reintento luego de `PT429`.
+- **Aplicación posterior (pendiente):** con autorización, comprobar primero que las migraciones anteriores están registradas y ejecutar este prechequeo de solo lectura:
+
+  ```sql
+  select count(*) as trazas_fuera_de_limite
+  from public.trazas
+  where extensions.st_npoints(geom) > 2500 or distancia_m > 60000 or duracion_s > 14400;
+  ```
+
+  Si da cero, revisar `supabase db push --dry-run --remote` y aplicar con `supabase db push --remote` solo si la lista contiene únicamente `20261204000100`, en una ventana de baja actividad. Si el historial no refleja el esquema instalado o hay filas fuera de límite, resolver ese caso antes de desplegar. El `VALIDATE CONSTRAINT` en la migración aborta la transacción si aparece un dato fuera de rango. Esta tarea no consultó ni aplicó cambios en el proyecto alojado.
+- **Prueba manual pendiente:** con dos cuentas desechables en el entorno de prueba, subir una ruta normal desde un APK previo y otra desde el nuevo. Con el APK nuevo, agotar el cupo de la primera cuenta y comprobar que la siguiente ruta se conserva y se reintenta al vencer la espera, que el borrado aún se sincroniza y que la segunda cuenta puede publicar.
+
 ---
 
 ## Fase D: Offline y datos reales
