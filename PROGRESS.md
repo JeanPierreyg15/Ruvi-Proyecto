@@ -28,6 +28,8 @@
 
 - [ ] **D1: Descarga de la región de Ica para mapa offline**
   - **Paso previo obligatorio (detener y consultar antes de codificar):** Revisar los términos de servicio de OpenFreeMap para confirmar si permiten descarga masiva de teselas/estilos para uso offline. Si no lo permiten, proponer una alternativa o un archivo PMTiles propio antes de implementar.
+  - **Consulta realizada:** Los [términos de OpenFreeMap](https://openfreemap.org/tos/) permiten descargas iniciadas por el usuario de hasta 3 000 teselas y 50 MB por descarga, con hasta 4 solicitudes paralelas y un `User-Agent` que identifique a Ruvi. La [FAQ técnica](https://github.com/hyperknot/openfreemap#tile-versions) documenta la caducidad de la caché de teselas según la URL, pero no aclara cómo se aplica al almacenamiento persistente de un paquete offline con varios estilos.
+  - **Pendiente antes de implementar:** Confirmar con OpenFreeMap la retención del paquete y cómo contabilizar los recursos de todos los estilos bajo un solo botón de descarga. Alternativa sin servidor propio: generar un PMTiles regional con esquema OpenMapTiles y distribuirlo como archivo estático, junto con los estilos, fuentes e iconos compatibles.
 - [ ] **D2: Carga de datos reales iniciales (arranque en frío)**
   - Cargar entre 5 y 10 rutas reales de Ica (micros, combis o colectivos) grabadas a mano para resolver el estado vacío inicial del mapa.
 - [ ] **D3: Pruebas en dispositivo físico Android**
