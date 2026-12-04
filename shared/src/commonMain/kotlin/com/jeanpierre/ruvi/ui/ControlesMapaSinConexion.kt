@@ -6,9 +6,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.FaseMapaOffline
 import com.jeanpierre.ruvi.domain.MapaSinConexion
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 
 @Composable
 internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
@@ -42,7 +43,7 @@ internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
             val progreso = estado.progreso
             if (progreso == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = mapa::pausar, modifier = accion) { Text("Pausar") }
+            Button(onClick = mapa::pausar, modifier = accion) { EtiquetaAccion(IconosRuvi.Pausar, "Pausar") }
         }
         FaseMapaOffline.DETENIENDO -> Text("Deteniendo la descarga…")
         FaseMapaOffline.LISTO -> Text("Disponible sin conexión")
@@ -52,7 +53,7 @@ internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
                 onClick = { if (mapa.hayWifi()) mapa.iniciar(false) else confirmarDatos = true },
                 modifier = accion
             ) {
-                Text(when (fase) {
+                EtiquetaAccion(IconosRuvi.Descargar, when (fase) {
                     FaseMapaOffline.PAUSADO -> "Continuar descarga"
                     FaseMapaOffline.ERROR -> "Reintentar"
                     else -> "Descargar"
@@ -63,15 +64,18 @@ internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
     if (estado.hayPaquetes || fase == FaseMapaOffline.DESCARGANDO) {
         Text("${megabytes(estado.bytes)} MB guardados · ${estado.teselas} teselas")
         estado.fechaMs?.let { Text("Descargado: ${fechaRuta(it)}") }
-        TextButton(
+        FilaAjuste(
+            if (fase == FaseMapaOffline.DESCARGANDO) "Cancelar descarga" else "Borrar descarga",
+            IconosRuvi.Eliminar,
             onClick = { confirmarBorrado = true },
             enabled = fase != FaseMapaOffline.DETENIENDO,
-            modifier = accion
-        ) { Text(if (fase == FaseMapaOffline.DESCARGANDO) "Cancelar descarga" else "Borrar descarga") }
+            color = MaterialTheme.colorScheme.error
+        )
     } else if (fase != FaseMapaOffline.CARGANDO && fase != FaseMapaOffline.DETENIENDO) {
-        TextButton(onClick = { editarEstilo = true; errorEstilo = false }, modifier = accion) {
-            Text("Cambiar proveedor de estilos")
-        }
+        FilaAjuste("Cambiar proveedor de estilos", IconosRuvi.Mapa, onClick = {
+            editarEstilo = true
+            errorEstilo = false
+        })
     }
     estado.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
@@ -79,18 +83,18 @@ internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
         onDismissRequest = { confirmarDatos = false },
         title = { Text("¿Descargar sin Wi-Fi?") },
         text = { Text("La descarga puede usar tus datos móviles.") },
-        dismissButton = { TextButton(onClick = { confirmarDatos = false }) { Text("Volver") } },
+        dismissButton = { OutlinedButton(onClick = { confirmarDatos = false }) { Text("Volver") } },
         confirmButton = {
-            TextButton(onClick = { confirmarDatos = false; mapa.iniciar(true) }) { Text("Descargar") }
+            Button(onClick = { confirmarDatos = false; mapa.iniciar(true) }) { Text("Descargar") }
         }
     )
     if (confirmarBorrado) AlertDialog(
         onDismissRequest = { confirmarBorrado = false },
         title = { Text("¿Borrar el mapa descargado?") },
         text = { Text("Tus rutas guardadas se conservan.") },
-        dismissButton = { TextButton(onClick = { confirmarBorrado = false }) { Text("Volver") } },
+        dismissButton = { OutlinedButton(onClick = { confirmarBorrado = false }) { Text("Volver") } },
         confirmButton = {
-            TextButton(onClick = { confirmarBorrado = false; mapa.borrar() }) { Text("Borrar") }
+            Button(onClick = { confirmarBorrado = false; mapa.borrar() }) { Text("Borrar") }
         }
     )
     if (editarEstilo) AlertDialog(
@@ -109,9 +113,9 @@ internal fun ControlesMapaSinConexion(mapa: MapaSinConexion) {
                 isError = errorEstilo
             )
         },
-        dismissButton = { TextButton(onClick = { editarEstilo = false }) { Text("Volver") } },
+        dismissButton = { OutlinedButton(onClick = { editarEstilo = false }) { Text("Volver") } },
         confirmButton = {
-            TextButton(onClick = {
+            Button(onClick = {
                 if (mapa.configurarEstilos(base)) editarEstilo = false else errorEstilo = true
             }) { Text("Guardar") }
         }

@@ -1,6 +1,8 @@
 package com.jeanpierre.ruvi.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,11 +20,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,14 +43,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jeanpierre.ruvi.domain.AuthRepository
 import com.jeanpierre.ruvi.domain.ResultadoAuth
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import com.jeanpierre.ruvi.util.LONGITUD_MINIMA_CONTRASENA
 import com.jeanpierre.ruvi.util.contrasenaValida
 import com.jeanpierre.ruvi.util.correoValido
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
+import ruvi.shared.generated.resources.Res
+import ruvi.shared.generated.resources.ruvi_isotipo
 
 @Composable
 internal fun PantallaAcceso(
@@ -58,6 +67,7 @@ internal fun PantallaAcceso(
     var registro by rememberSaveable { mutableStateOf(false) }
     var correo by rememberSaveable { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
+    var mostrarContrasena by remember { mutableStateOf(false) }
     var enviando by remember { mutableStateOf(false) }
     var validar by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -83,6 +93,7 @@ internal fun PantallaAcceso(
                     ResultadoAuth.ConfirmarCorreo -> {
                         registro = false
                         contrasena = ""
+                        mostrarContrasena = false
                         validar = false
                         aviso = "Revisa tu correo para confirmar la cuenta. Luego vuelve e inicia sesión."
                     }
@@ -105,7 +116,24 @@ internal fun PantallaAcceso(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(Espacio.normal),
             verticalArrangement = Arrangement.spacedBy(Espacio.normal)
         ) {
-            Text(motivo, style = MaterialTheme.typography.titleMedium)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = Espacio.corto),
+                horizontalArrangement = Arrangement.spacedBy(Espacio.normal),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(shape = MaterialTheme.shapes.large, color = colores.primaryContainer) {
+                    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                        Image(painterResource(Res.drawable.ruvi_isotipo), null, Modifier.size(60.dp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Espacio.minimo)) {
+                    Text(if (registro) "Empieza en Ruvi" else "Te damos la bienvenida", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (registro) "Crea tu cuenta para guardar y compartir rutas." else motivo,
+                        color = colores.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
             aviso?.let {
                 Surface(
                     modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -114,64 +142,86 @@ internal fun PantallaAcceso(
                     shape = MaterialTheme.shapes.medium
                 ) { Text(it, Modifier.padding(Espacio.normal)) }
             }
-            OutlinedTextField(
-                value = correo,
-                onValueChange = { correo = it; error = null },
-                label = { Text("Correo electrónico") },
-                singleLine = true,
-                enabled = !enviando,
-                isError = correoIncorrecto,
-                supportingText = { if (correoIncorrecto) Text("Ingresa un correo electrónico válido.") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth().descripcionAccion("Correo electrónico")
-            )
-            OutlinedTextField(
-                value = contrasena,
-                onValueChange = { contrasena = it; error = null },
-                label = { Text("Contraseña") },
-                singleLine = true,
-                enabled = !enviando,
-                isError = contrasenaCorta,
-                supportingText = {
-                    if (registro || contrasenaCorta) Text("Usa al menos $LONGITUD_MINIMA_CONTRASENA caracteres.")
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { enviar() }),
-                modifier = Modifier.fillMaxWidth().descripcionAccion("Contraseña")
-            )
-            error?.let {
-                Text(it, color = colores.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
-            val accion = if (registro) "Crear cuenta" else "Iniciar sesión"
-            val texto = if (!enviando) accion else if (registro) "Creando cuenta…" else "Iniciando sesión…"
-            Button(
-                onClick = ::enviar,
-                enabled = !enviando,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).descripcionAccion(texto)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
-                    verticalAlignment = Alignment.CenterVertically
+            TarjetaRuvi {
+                OutlinedTextField(
+                    value = correo,
+                    onValueChange = { correo = it; error = null },
+                    label = { Text("Correo electrónico") },
+                    shape = MaterialTheme.shapes.medium,
+                    leadingIcon = { Icon(IconosRuvi.Correo, null) },
+                    singleLine = true,
+                    enabled = !enviando,
+                    isError = correoIncorrecto,
+                    supportingText = { if (correoIncorrecto) Text("Ingresa un correo electrónico válido.") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().descripcionAccion("Correo electrónico")
+                )
+                OutlinedTextField(
+                    value = contrasena,
+                    onValueChange = { contrasena = it; error = null },
+                    label = { Text("Contraseña") },
+                    shape = MaterialTheme.shapes.medium,
+                    leadingIcon = { Icon(IconosRuvi.Candado, null) },
+                    trailingIcon = {
+                        IconButton(onClick = { mostrarContrasena = !mostrarContrasena }, enabled = !enviando) {
+                            Icon(
+                                if (mostrarContrasena) IconosRuvi.Ocultar else IconosRuvi.Mostrar,
+                                if (mostrarContrasena) "Ocultar contraseña" else "Mostrar contraseña"
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    enabled = !enviando,
+                    isError = contrasenaCorta,
+                    supportingText = {
+                        if (registro || contrasenaCorta) Text("Usa al menos $LONGITUD_MINIMA_CONTRASENA caracteres.")
+                    },
+                    visualTransformation = if (mostrarContrasena) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { enviar() }),
+                    modifier = Modifier.fillMaxWidth().descripcionAccion("Contraseña")
+                )
+                error?.let {
+                    Text(it, color = colores.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                val accion = if (registro) "Crear cuenta" else "Iniciar sesión"
+                val texto = if (!enviando) accion else if (registro) "Creando cuenta…" else "Iniciando sesión…"
+                Button(
+                    onClick = ::enviar,
+                    enabled = !enviando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 ) {
-                    if (enviando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text(texto)
+                    if (enviando) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Espacio.corto),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text(texto)
+                        }
+                    } else EtiquetaAccion(if (registro) IconosRuvi.AgregarCuenta else IconosRuvi.Entrar, texto)
+                }
+                val alternativa = if (registro) "Ya tengo una cuenta" else "Crear una cuenta"
+                OutlinedButton(
+                    onClick = {
+                        registro = !registro
+                        contrasena = ""
+                        mostrarContrasena = false
+                        validar = false
+                        error = null
+                        aviso = null
+                    },
+                    enabled = !enviando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { EtiquetaAccion(if (registro) IconosRuvi.Entrar else IconosRuvi.AgregarCuenta, alternativa) }
+            }
+            Surface(
+                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colores.surfaceContainer
+            ) {
+                Column(Modifier.padding(horizontal = Espacio.corto, vertical = Espacio.minimo)) {
+                    EnlacesLegales()
                 }
             }
-            val alternativa = if (registro) "Ya tengo una cuenta" else "Crear una cuenta"
-            TextButton(
-                onClick = {
-                    registro = !registro
-                    contrasena = ""
-                    validar = false
-                    error = null
-                    aviso = null
-                },
-                enabled = !enviando,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).descripcionAccion(alternativa)
-            ) { Text(alternativa) }
-            if (registro) Text("Antes de crear una cuenta, puedes consultar la Política de privacidad y los Términos de uso.")
-            EnlacesLegales()
         }
     }
 }
