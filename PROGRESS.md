@@ -9,6 +9,7 @@
 - [x] **Supabase alojado (C1 + C2):** Migraciones `20261203000100_vigencia_lineas.sql` (migración 9) y `20261203000200_moderacion.sql` (migración 10) aplicadas y verificadas en el proyecto alojado.
 - [x] **Prueba con dos cuentas (C1 + C2):** Votos de vigencia, reportes, propuestas de fusión y aprobación como `es_admin = true` verificados en el emulador (`Medium Phone API 37.0`).
 - [x] **Revisión manual de UI (U5–U9):** Validación de nombre/tipo en `FormularioRuta`, estados sin conexión, contraste claro/oscuro, texto grande y navegación con TalkBack verificados en el emulador.
+- [x] **Renovación UI/UX de siete vistas:** Mapa, Mis rutas, Ajustes, detalles de ruta y línea, acceso y registro revisados en `Medium Phone API 37.0`; menús, accesos, estados vacíos, iconografía y temas verificados sin alterar los flujos de negocio.
 
 ---
 

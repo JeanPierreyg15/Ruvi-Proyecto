@@ -7,15 +7,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +41,7 @@ import com.jeanpierre.ruvi.data.MAXIMO_FOTOS_POR_LINEA
 import com.jeanpierre.ruvi.domain.CapturaFoto
 import com.jeanpierre.ruvi.domain.ProcesadorFoto
 import com.jeanpierre.ruvi.ui.tema.Espacio
+import com.jeanpierre.ruvi.ui.tema.IconosRuvi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,7 +128,7 @@ internal fun GaleriaFotos(
         }
     }, alFallar = { error = it })
 
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+    TarjetaRuvi {
         Text(if (adjuntas != null) "Fotos de la línea (opcional)" else "Fotos de la línea",
             style = MaterialTheme.typography.titleMedium)
         Text("Fotografía el letrero o la unidad. Evita incluir rostros y placas.")
@@ -135,7 +139,7 @@ internal fun GaleriaFotos(
                         val imagen by produceState<ImageBitmap?>(null, jpeg) { value = servicios.imagenes.miniatura(jpeg) }
                         MiniaturaFoto(imagen, "Foto por adjuntar")
                         Text("Se agregará al guardar")
-                        TextButton(onClick = { adjuntas?.remove(jpeg) }) { Text("Quitar foto") }
+                        OutlinedButton(onClick = { adjuntas?.remove(jpeg) }) { EtiquetaAccion(IconosRuvi.Eliminar, "Quitar foto") }
                     }
                 }
                 items(fotos, key = { it.id }) { foto ->
@@ -148,20 +152,39 @@ internal fun GaleriaFotos(
                 }
             }
         } else if (adjuntas == null) {
-            Text(if (desconectado) "Sin conexión · fotos no disponibles en este teléfono" else "Aún no hay fotos guardadas.")
+            val colores = MaterialTheme.colorScheme
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = colores.surfaceContainer
+            ) {
+                Column(
+                    Modifier.padding(Espacio.normal),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Espacio.corto)
+                ) {
+                    Icon(IconosRuvi.Foto, null, Modifier.size(36.dp), tint = colores.primary)
+                    Text(
+                        if (desconectado) "Sin conexión · fotos no disponibles en este teléfono" else "Aún no hay fotos guardadas.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
         }
         when {
             cuenta == null -> Text("Inicia sesión para agregar fotos.")
             procesando -> Text("Preparando foto…")
             !cupo -> Text("Hasta tres fotos por cuenta y por línea.")
-            else -> FlowRow {
-                TextButton(onClick = selector::abrirGaleria, modifier = Modifier.heightIn(min = 48.dp)) { Text("Elegir foto") }
-                TextButton(onClick = selector::abrirCamara, modifier = Modifier.heightIn(min = 48.dp)) { Text("Tomar foto") }
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Espacio.corto)) {
+                AccionTonal("Tomar foto", IconosRuvi.Camara, selector::abrirCamara)
+                OutlinedButton(onClick = selector::abrirGaleria, modifier = Modifier.heightIn(min = 48.dp)) {
+                    EtiquetaAccion(IconosRuvi.Foto, "Elegir foto")
+                }
             }
         }
         if (errorCarga && !desconectado) {
             Text("No se pudo actualizar la galería.", color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { revision++ }) { Text("Reintentar galería") }
+            AccionTonal("Reintentar galería", IconosRuvi.Actualizar, onClick = { revision++ })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -172,14 +195,14 @@ internal fun GaleriaFotos(
             title = { Text("¿Eliminar esta foto?") },
             text = { Text("Si la foto llegó a la nube, se borrará al sincronizar con tu cuenta.") },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     confirmar = null
                     if (cuenta != null && !repositorio.solicitarBorrado(foto.id, cuenta)) {
                         error = "Solo puedes eliminar tus propias fotos."
                     }
                 }) { Text("Eliminar") }
             },
-            dismissButton = { TextButton(onClick = { confirmar = null }) { Text("Cancelar") } }
+            dismissButton = { OutlinedButton(onClick = { confirmar = null }) { Text("Cancelar") } }
         )
     }
 }
@@ -221,10 +244,12 @@ private fun TarjetaFoto(
                 else -> "Pendiente"
             }
             Text(estado)
-            if (foto.estado == "error") TextButton(onClick = onReintentar) { Text("Reintentar") }
-            if (!foto.borrar) TextButton(onClick = onBorrar) { Text("Eliminar foto") }
+            if (foto.estado == "error") AccionTonal("Reintentar", IconosRuvi.Actualizar, onReintentar)
+            if (!foto.borrar) OutlinedButton(onClick = onBorrar) { EtiquetaAccion(IconosRuvi.Eliminar, "Eliminar foto") }
         } else if (foto.publica && onReportar != null) {
-            TextButton(onClick = onReportar, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reportar foto") }
+            OutlinedButton(onClick = onReportar, modifier = Modifier.heightIn(min = 48.dp)) {
+                EtiquetaAccion(IconosRuvi.Reportar, "Reportar foto")
+            }
         }
     }
 }
@@ -234,7 +259,7 @@ private fun MiniaturaFoto(imagen: ImageBitmap?, descripcion: String) {
     Surface(Modifier.size(width = 144.dp, height = 108.dp), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         if (imagen == null) {
-            Box(contentAlignment = Alignment.Center) { Text("Foto", style = MaterialTheme.typography.labelLarge) }
+            Box(contentAlignment = Alignment.Center) { Icon(IconosRuvi.Foto, "Foto") }
         } else {
             Image(imagen, descripcion, Modifier.fillMaxWidth(), contentScale = ContentScale.Crop)
         }

@@ -72,7 +72,7 @@ internal fun CreditosMapa(oscuroPersonalizado: Boolean, juntoAlBoton: Boolean = 
                     MaplibreLogo(Modifier.width(54.dp), contentDescription = null, onClick = null)
                     Text("OpenFreeMap", style = MaterialTheme.typography.labelSmall)
                 }
-                Text("© OpenMapTiles · © OSM", style = MaterialTheme.typography.labelSmall)
+                Text("© OpenMapTiles\n© OpenStreetMap", style = MaterialTheme.typography.labelSmall)
             }
         }
     }

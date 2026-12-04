@@ -3,8 +3,11 @@ package com.jeanpierre.ruvi.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -112,16 +116,13 @@ internal fun PantallaAcceso(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
     ) {
         EncabezadoSecundario(if (registro) "Crear cuenta" else "Iniciar sesión", onVolver)
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(Espacio.normal),
-            verticalArrangement = Arrangement.spacedBy(Espacio.normal)
-        ) {
+        ColumnaAcceso(Modifier.weight(1f)) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = Espacio.corto),
                 horizontalArrangement = Arrangement.spacedBy(Espacio.normal),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(shape = MaterialTheme.shapes.large, color = colores.primaryContainer) {
+                Surface(shape = MaterialTheme.shapes.large, color = Color(0xFF003B38)) {
                     Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                         Image(painterResource(Res.drawable.ruvi_isotipo), null, Modifier.size(60.dp))
                     }
@@ -215,6 +216,7 @@ internal fun PantallaAcceso(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { EtiquetaAccion(if (registro) IconosRuvi.Entrar else IconosRuvi.AgregarCuenta, alternativa) }
             }
+            Spacer(Modifier.weight(1f))
             Surface(
                 Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colores.surfaceContainer
             ) {
@@ -223,5 +225,17 @@ internal fun PantallaAcceso(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ColumnaAcceso(modifier: Modifier, contenido: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight).padding(Espacio.normal),
+            verticalArrangement = Arrangement.spacedBy(Espacio.corto),
+            content = contenido
+        )
     }
 }
