@@ -1,3 +1,10 @@
 # Copia estas propiedades a local.properties sin quitar la configuración del SDK.
 SUPABASE_URL=
 SUPABASE_PUBLISHABLE_KEY=
+
+# Firma de release. No versiones la keystore ni las contraseñas.
+# En Windows usa / o \\ en la ruta del keystore.
+RUVI_KEYSTORE_PATH=
+RUVI_KEYSTORE_PASSWORD=
+RUVI_KEY_ALIAS=
+RUVI_KEY_PASSWORD=

@@ -5,6 +5,11 @@ import kotlin.math.abs
 
 private val Numeros = Regex("[0-9]+")
 
+internal fun nombreLineaValido(nombre: String): Boolean {
+    val nombreRecortado = nombre.trim()
+    return nombreRecortado.length >= 3 && nombreRecortado.any { it.isLetterOrDigit() }
+}
+
 internal fun nombreSinTipo(nombre: String, tipo: String): String {
     val prefijo = Regex("^${Regex.escape(tipo)}s?(?=$|[^\\p{L}])[\\s:–—-]*", RegexOption.IGNORE_CASE)
     return nombre.trim().replaceFirst(prefijo, "")

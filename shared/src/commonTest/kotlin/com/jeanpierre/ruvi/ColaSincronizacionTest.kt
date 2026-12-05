@@ -3,6 +3,7 @@ package com.jeanpierre.ruvi
 import app.cash.sqldelight.db.SqlDriver
 import com.jeanpierre.ruvi.data.RutaRepository
 import com.jeanpierre.ruvi.data.SincronizacionRepositorySupabase
+import com.jeanpierre.ruvi.data.demoraCupoSubidaMs
 import com.jeanpierre.ruvi.data.esRechazoPermanente
 import com.jeanpierre.ruvi.data.hayPendientesDeOtraCuenta
 import com.jeanpierre.ruvi.data.visiblesPara
@@ -15,6 +16,17 @@ import com.jeanpierre.ruvi.domain.PuntoGps
 import com.jeanpierre.ruvi.domain.Ruta
 import com.jeanpierre.ruvi.domain.Sentido
 import com.jeanpierre.ruvi.domain.SincronizadorRutas
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.ktor.client.HttpClient
+import io.ktor.client.call.HttpClientCall
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.Headers
+import io.ktor.http.HttpProtocolVersion
+import io.ktor.http.HttpStatusCode
+import io.ktor.util.date.GMTDate
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -24,6 +36,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -136,10 +149,77 @@ abstract class ColaSincronizacionTest {
         runCurrent()
         assertEquals(4, intentos.size)
         repo.reintentar(id, "dueña")
+        assertEquals(0L, repo.pendientes("dueña").single().intentos)
+        assertEquals(0L, repo.pendientes("dueña").single().proximoIntentoMs)
         sincronizador.solicitarRevision()
         runCurrent()
         assertEquals(5, intentos.size)
         assertEquals(1L, repo.pendientes("dueña").single().intentos)
+    }
+
+    @Test
+    @OptIn(InternalAPI::class)
+    fun esperaElCupoSinGastarIntentosNiAdelantarElReintentoManual() = conBase { _, db ->
+        val rutas = RutaRepository(db)
+        val id = guardarRuta(rutas, "A")
+        val reloj = object : Clock {
+            override fun now() = Instant.fromEpochMilliseconds(currentTime)
+        }
+        val cliente = HttpClient()
+        try {
+            val respuesta = HttpClientCall(
+                cliente,
+                HttpRequestBuilder().build(),
+                HttpResponseData(HttpStatusCode.TooManyRequests, GMTDate(), Headers.Empty,
+                    HttpProtocolVersion.HTTP_1_1, ByteReadChannel.Empty, coroutineContext)
+            ).response
+            val intentos = mutableListOf<Long>()
+            val repo = SincronizacionRepositorySupabase(db, reloj) { _, _ ->
+                intentos += currentTime
+                when (intentos.size) {
+                    in 1..3 -> error("Sin respuesta")
+                    4 -> throw PostgrestRestException("Cupo", null, JsonPrimitive("120"), "PT429", respuesta)
+                }
+            }
+            val auth = AuthDePrueba()
+            val red = RedDePrueba()
+            val sincronizador = SincronizadorRutas(repo, auth, red, backgroundScope, reloj)
+            auth.sesion.value = EstadoSesion.Autenticada(null, "A")
+            red.conectada.value = true
+            runCurrent()
+            advanceTimeBy(14_000)
+            runCurrent()
+
+            assertEquals(listOf(0L, 2_000L, 6_000L, 14_000L), intentos)
+            assertFalse(rutas.listar().single().errorPermanente)
+            assertTrue(rutas.listar().single().esperaCupo)
+            assertTrue(rutas.listar().single().ultimoError.orEmpty().contains("límite de subidas"))
+            val diferido = repo.pendientes("A").single()
+            assertEquals(3L, diferido.intentos)
+            assertEquals(134_000L, diferido.proximoIntentoMs)
+            repo.reintentar(id, "A")
+            sincronizador.solicitarRevision()
+            advanceTimeBy(119_999)
+            runCurrent()
+            assertEquals(diferido, repo.pendientes("A").single())
+            assertEquals(4, intentos.size)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(134_000L, intentos.last())
+            assertTrue(repo.pendientes("A").isEmpty())
+            assertFalse(rutas.listar().single().esperaCupo)
+        } finally {
+            cliente.close()
+        }
+    }
+
+    @Test
+    fun usaUnaHoraSiElServidorNoDaUnaEsperaValida() {
+        assertEquals(1_000L, demoraCupoSubidaMs(JsonPrimitive("1")))
+        assertEquals(60_000L, demoraCupoSubidaMs(JsonPrimitive(60)))
+        for (detalle in listOf(null, JsonPrimitive("no disponible"), JsonPrimitive(0), JsonPrimitive(3601))) {
+            assertEquals(3_600_000L, demoraCupoSubidaMs(detalle))
+        }
     }
 
     @Test

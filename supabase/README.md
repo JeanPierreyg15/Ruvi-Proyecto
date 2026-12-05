@@ -197,13 +197,13 @@ insert into public.lineas (id, nombre, tipo, tarifa, creado_por)
 values ('83000000-0000-4000-8000-000000000001', 'Línea de prueba RLS', 'combi', 1.50, auth.uid());
 
 set local request.jwt.claim.sub = 'UUID-DE-LA-SEGUNDA-CUENTA';
--- Debe devolver una fila, con sentido ida.
-insert into public.trazas (id, linea_id, usuario_id, geom, distancia_m, duracion_s)
-values (
-    gen_random_uuid(), '83000000-0000-4000-8000-000000000001', auth.uid(),
-    extensions.st_geomfromtext('LINESTRING(-75.731 -14.067,-75.728 -14.065)', 4326),
-    400, 180
-) returning id, sentido;
+-- La RPC debe completar la subida y conservar la tarifa de la primera cuenta.
+select public.subir_traza(
+    auth.uid(), gen_random_uuid(), '83000000-0000-4000-8000-000000000001',
+    'Línea de prueba RLS', 'combi', 3.00, 'ida', 400, 180,
+    '[[-75.731,-14.067],[-75.728,-14.065]]'::jsonb
+);
+select tarifa from public.lineas where id = '83000000-0000-4000-8000-000000000001'; -- 1.50
 
 -- Debe devolver cero filas.
 update public.lineas set tarifa = 3.00

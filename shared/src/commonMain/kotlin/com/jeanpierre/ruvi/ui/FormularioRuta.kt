@@ -53,6 +53,7 @@ import com.jeanpierre.ruvi.ui.tema.TipoTransporte
 import com.jeanpierre.ruvi.util.TrazaCandidata
 import com.jeanpierre.ruvi.util.formatoDistancia
 import com.jeanpierre.ruvi.util.lineaDuplicada
+import com.jeanpierre.ruvi.util.nombreLineaValido
 import com.jeanpierre.ruvi.util.nombresDeLineaParecidos
 import com.jeanpierre.ruvi.util.normalizarNombreLinea
 
@@ -91,6 +92,7 @@ fun FormularioRuta(
     val tipoContradictorio = TiposEnNombre.findAll(nombre).any {
         !it.value.lowercase().removeSuffix("s").equals(tipo.clave)
     }
+    val nombreValido = nombreLineaValido(nombre)
     val lineaElegida = lineas.firstOrNull { it.id == lineaElegidaId }
     val comparar = usaExistente && sugerida != null && lineaElegidaId == sugerida.id
     val duplicada = remember(nombre, tipo, lineas, usaExistente) {
@@ -104,7 +106,7 @@ fun FormularioRuta(
     val destino = if (usaExistente) {
         lineaElegida?.let { DestinoTraza.Existente(it.id) }
     } else {
-        tarifa?.takeIf { nombre.isNotBlank() && !tipoContradictorio }
+        tarifa?.takeIf { nombreValido && !tipoContradictorio }
             ?.let { DestinoTraza.Nueva(nombre.trim(), tipo.clave, it) }
     }
 
@@ -152,13 +154,17 @@ fun FormularioRuta(
                     value = nombre,
                     onValueChange = { nombre = it },
                     label = { Text("Nombre de la línea") },
+                    placeholder = { Text("Ej.: Línea 12 – Ica Centro") },
                     supportingText = {
                         Text(
-                            if (tipoContradictorio) "El nombre menciona otro tipo de transporte."
-                            else "Usa el número o nombre de la línea, sin el tipo."
+                            when {
+                                tipoContradictorio -> "El nombre menciona otro tipo de transporte."
+                                !nombreValido -> "Escribe al menos 3 caracteres y una letra o número."
+                                else -> "Usa el número o nombre de la línea, sin el tipo."
+                            }
                         )
                     },
-                    isError = tipoContradictorio,
+                    isError = tipoContradictorio || !nombreValido,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().descripcionAccion("Nombre de la línea")
                 )

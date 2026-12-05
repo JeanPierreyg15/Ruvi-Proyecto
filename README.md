@@ -12,6 +12,12 @@ This is a Kotlin Multiplatform project targeting Android, iOS.
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
     folder is the appropriate location.
 
+### Distribución de APK
+
+Completa las cuatro propiedades de firma `RUVI_*` de `local.properties.example` en tu `local.properties` y ejecuta `.\gradlew.bat :androidApp:assembleRelease`. El APK firmado queda en `androidApp/build/outputs/apk/release/`. Guarda la keystore y sus contraseñas fuera del repositorio.
+
+Para cada APK que repartas, incrementa `versionCode` en `androidApp/build.gradle.kts` y usa la misma keystore y el mismo alias de release. Android permite actualizar encima si el APK instalado tiene la misma firma. Si tiene otra firma (por ejemplo, la de debug), debes desinstalarlo primero para cambiar de firma; eso elimina los datos locales de esa instalación.
+
 ### Mapa sin conexión
 
 En Android, **Ajustes → Mapa sin conexión** guarda el mapa base de Ica en tema claro y oscuro. Consulta [la guía offline](docs/offline.md) para conocer los límites, probar con modo avión o configurar un proveedor alternativo. Si Ruvi crece, considera [apoyar a OpenFreeMap](https://github.com/sponsors/hyperknot).

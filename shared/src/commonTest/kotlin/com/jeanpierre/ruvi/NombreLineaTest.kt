@@ -2,6 +2,7 @@ package com.jeanpierre.ruvi
 
 import com.jeanpierre.ruvi.domain.Linea
 import com.jeanpierre.ruvi.util.lineaDuplicada
+import com.jeanpierre.ruvi.util.nombreLineaValido
 import com.jeanpierre.ruvi.util.nombresDeLineaParecidos
 import com.jeanpierre.ruvi.util.normalizarNombreLinea
 import kotlin.test.Test
@@ -11,6 +12,22 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NombreLineaTest {
+    @Test
+    fun validaElMinimoDeCaracteresYRechazaEspaciosOSignosSolas() {
+        assertFalse(nombreLineaValido("  "))
+        assertFalse(nombreLineaValido(" 12 "))
+        assertFalse(nombreLineaValido("ab"))
+        assertFalse(nombreLineaValido("—–-"))
+    }
+
+    @Test
+    fun aceptaLetrasAcentuadasDigitosYEspaciosAlrededor() {
+        assertTrue(nombreLineaValido(" 123 "))
+        assertTrue(nombreLineaValido(" San Joaquín "))
+        assertTrue(nombreLineaValido("Línea 12 – Ica Centro"))
+        assertTrue(nombreLineaValido("Combi 12 – Ica Centro"))
+    }
+
     @Test
     fun detectaElMismoNombreYTipoSinConfundirLineasParecidas() {
         val micro = Linea("micro", "Micro San Joaquín", "micro", 2.0)

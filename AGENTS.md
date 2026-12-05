@@ -25,7 +25,7 @@ Autor: Jean Pierre (GitHub `JeanPierreyg15`). Tiene experiencia previa con Ionic
 7. **No cambies versiones de dependencias, de Kotlin, de Compose ni de AGP** sin avisar. El IDE muestra avisos de "Project update recommended / AGP Upgrade Assistant": ignóralos.
 8. **Convenciones:** identificadores y textos de la interfaz en español, como el código existente (`PuntoGps`, `Grabador`, `RutaRepository`). Package base: `com.jeanpierre.ruvi`.
 9. **Pruebas:** agrega pruebas unitarias en `commonTest` para la lógica pura (distancias, filtros, algoritmos).
-10. **Cambios de esquema de SQLDelight:** mientras no haya usuarios reales basta con desinstalar la app del emulador. Antes de publicar, usar migraciones `.sqm`.
+10. **Cambios en `Ruvi.sq`:** todo cambio exige una migración `.sqm` y una prueba de migración que compruebe la conservación de datos.
 
 ## 3. Entorno y stack
 
@@ -73,7 +73,7 @@ data/
   BorradorRepository.kt implementa BorradorGrabacion sobre SQLite
 ui/
   RutaCanvas.kt        dibujo con Canvas; RESPALDO cuando el motor del mapa no carga
-  FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre sugerido y tarifa
+  FormularioRuta.kt    hoja de guardado con vista previa, tipo, nombre validado y tarifa
   DetalleRuta.kt       mapa o Canvas, estadísticas y borrado con confirmación
   DetalleLinea.kt      galería, vigencia, voto propio y recorridos por sentido
   PantallaSolicitudes.kt estado de envío de reportes y propuestas de este teléfono
@@ -88,7 +88,7 @@ ui/
   MarcoNavegacion.kt  barra inferior compartida de las tres pestañas
   PantallaPrincipal.kt mapa a pantalla completa, filtros flotantes y resumen de ruta
   PantallaGrabar.kt    cronómetro, distancia, calidad del GPS y mapa en vivo
-  PantallaMisAportes.kt tarjetas de rutas locales y acción cuando la lista está vacía
+  PantallaMisAportes.kt tarjetas de rutas locales con estado sin conexión, errores y reintento cuando corresponde
   PantallaAjustes.kt   tarjetas de Cuenta, Apariencia y Batería
   PantallaAcceso.kt    inicio de sesión y registro por correo y contraseña
   PresentacionRuta.kt nombres, tarifas, fechas y estados para mostrar en pantalla
@@ -100,7 +100,7 @@ util/
   FiltroGps.kt         precisión, saltos > 40 m/s y reanclaje
   Simplificacion.kt    Douglas-Peucker (simplificarRuta)
   SugerenciaLinea.kt   aproxima ambos extremos a una misma traza local o descargada
-  NombreLinea.kt       búsqueda normalizada y detección de nombres parecidos
+  NombreLinea.kt       validación de nombres nuevos, búsqueda normalizada y detección de nombres parecidos
   ValidacionAcceso.kt  formato de correo y contraseña de al menos 8 caracteres
 App.kt                 tema, navegación, bienvenida y hoja de guardado
 sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
@@ -111,10 +111,12 @@ sqldelight/com/jeanpierre/ruvi/db/Ruvi.sq   esquema y consultas
 `iosMain`: `DriverFactory.ios.kt` y `ui/MotorMapa.ios.kt` (no verificados; `MainViewController.kt` sigue llamando `App()` sin argumentos, desajuste previo que no afecta el build de Android).
 `androidApp`: `RuviApp.kt` (Application; dueña de `Grabador`, `RutaRepository`, `AjustesRepository` y `Navegador`), `MainActivity.kt` (permisos, servicio, botón atrás y ajustes de batería), `GrabacionService.kt` (servicio en primer plano), `AndroidManifest.xml` y `src/main/res/` (ícono y pantalla de arranque).
 
+Distribución Android: versión `1.0.1` (`versionCode 2`). Release exige firma configurada en `local.properties`. El manifiesto desactiva el respaldo de la app. Para actualizar sobre una instalación anterior se requiere la misma firma.
+
 Flujo actual:
 1. Al arrancar, `Grabador` intenta recuperar un borrador de `BorradorPunto`; si hay al menos 2 puntos, deja la ruta en `pendiente` y `App.kt` muestra `FormularioRuta`.
 2. Al pulsar Iniciar, si faltan permisos, Ruvi explica primero para qué sirven. Al continuar, Android solicita ubicación y, desde Android 13, notificaciones. Con ubicación precisa concedida se inicia `GrabacionService`.
-3. El servicio inicia el `Grabador`; cada punto pasa por `FiltroGps` (precisión y velocidad) y se guarda en `BorradorPunto`.
+3. El servicio inicia el `Grabador`; `FiltroGps` exige hasta 15 m de precisión al primer punto durante 10 s y luego admite hasta 20 m. Los puntos aceptados se guardan en `BorradorPunto`. Los umbrales se mantienen en `ParametrosGps`.
 4. Al detener (desde la app o desde la notificación) se crea `grabador.pendiente`, y `App.kt` muestra `FormularioRuta`.
 5. El formulario permite usar una línea existente, local o descargada, o crear otra. El repositorio conserva el UUID de la línea seleccionada, simplifica la traza, recalcula distancia/duración y escribe los puntos con `estado_sync = 'pendiente'`. Guarda y limpia el borrador en la misma transacción. La tarifa solo se escribe al crear la línea.
 6. En Mapa, las trazas locales y descargadas comparten filtros. Tocar una abre una hoja con nombre, tipo, tarifa, distancia y autoría («Tuya» u «Otra persona»). «Ver detalle» está disponible desde el mapa para las trazas propias grabadas en ese teléfono; Mis rutas sigue mostrando las grabaciones locales.
@@ -124,7 +126,7 @@ Flujo actual:
 Esquema SQLDelight actual (`Ruvi.sq`):
 - `Linea(id, nombre, tipo, tarifa)` tiene cero o más recorridos.
 - `Traza` pertenece a una línea y tiene `usuario_id` nullable: `NULL` indica invitado. El sentido es opcional y el valor por defecto es `ida`. El modelo local guarda cada ruta como una traza, sin una tabla `Ruta` separada.
-- `SincronizacionTraza` guarda el estado efectivo, intentos, el próximo intento, el último error, si es permanente y el borrado pendiente. Conserva la cuenta de la operación; el dueño de `Traza` es la fuente para seleccionar trabajos y mostrar aportes.
+- `SincronizacionTraza` guarda el estado efectivo, intentos, el próximo intento, el último error, si es permanente y el borrado pendiente. `7.sqm` añade la espera por cupo para aplazar automáticamente una subida tras `PT429`. El dueño de `Traza` es la fuente para seleccionar trabajos y mostrar aportes. La migración Supabase de límites está probada en local y pendiente de aplicar al proyecto alojado.
 - `TrazaRemota` guarda geometrías descargadas por UUID, separadas de las grabaciones y sin tiempos ni precisión de los puntos. `ZonaDescargada` guarda la vigencia por zona y sesión. `BorradoTrazaLocal` impide que una respuesta atrasada vuelva a mostrar una traza borrada desde el teléfono. El cursor global de borrados se guarda en `Preferencia`.
 - `PuntoTraza(traza_id, orden, lat, lon, tiempo_ms, precision_m)`, con `ON DELETE CASCADE`. Borrar una traza conserva la línea.
 - `Voto` conserva una fila por cuenta y línea, con revisión local y estado de cola. `VigenciaCache` conserva los agregados públicos y su próxima caducidad.
@@ -133,6 +135,8 @@ Esquema SQLDelight actual (`Ruvi.sq`):
 - `BorradorPunto(orden, lat, lon, tiempo_ms, precision_m)` para recuperar la grabación en curso
 
 Permisos del manifest: `INTERNET`, `ACCESS_NETWORK_STATE` (aviso visual de conectividad; no pide confirmación), `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`.
+
+La prueba de migración en `androidHostTest` abre una base SQLite con el esquema histórico de B3, migra hasta la versión actual y verifica que conserva los datos.
 
 ## 5. Lo aprendido (para no repetir errores)
 
